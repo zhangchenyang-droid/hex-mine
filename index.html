@@ -1170,8 +1170,8 @@
       placed.push([q, r]);
     }
     SFX.lock();
-    shakeAmp = Math.max(shakeAmp, 2.8);
-    kickY += 4.0;
+    shakeAmp = Math.max(shakeAmp, 1.0);
+    kickY = Math.min(4.0, kickY + 1.6);
 
     await wait(FEEL.postLockSettleSec * 1000);
     if (gameOver) return;
@@ -1282,20 +1282,34 @@
         SFX.pop(seqIdx, chain, streak);
         hexFlashes.set(KEY(entry.q, entry.r), 1.0);
 
-        // 真实物理震荡：炸得旁边所有水雷齐齐向后一颤再弹回！
-        impulseNeighbors(p.x, p.y, hexSize * (isFinisher ? 4.4 : 3.4), isFinisher ? 260 : 175);
+        // 真实物理震荡：邻雷受击微颤归位（第一波克制、连爆加倍带劲！）
+        const chainScale = chain === 1 ? 0.55 : (chain === 2 ? 0.85 : 1.15);
+        impulseNeighbors(p.x, p.y, hexSize * (isFinisher ? 4.0 : 3.2), (isFinisher ? 220 : 150) * chainScale);
 
-        // 定向镜头后坐力 + 高潮微缩放推镜（无大红圈、纯硬核物理打击感！）
+        // 分级镜头震动：第一波克制不晃眼，×2/×3 连爆和满环爆破再拉满大片重击感！
         const kdx = boardCX - p.x, kdy = boardCY - p.y, klen = Math.hypot(kdx, kdy) || 1;
-        const kAmt = isFinisher ? 7.5 : (3.2 + seqIdx * 0.25);
-        kickX += (kdx / klen) * kAmt;
-        kickY += (kdy / klen) * kAmt;
-        shakeAmp = Math.max(shakeAmp, Math.min(9.5, (isFinisher ? 6.2 : 2.6) + chain * 1.2 + seqIdx * 0.16));
-        zoomPunch = Math.max(zoomPunch, isFinisher ? 0.028 : (0.008 + seqIdx * 0.0014));
+        const isBigWave = chain >= 2 || entry.isRing;
+        const maxKick = chain === 1 ? (entry.isRing ? 4.2 : 2.4) : (chain === 2 ? 5.5 : 8.0);
+        const kAmt = chain === 1
+          ? (isFinisher ? (entry.isRing ? 3.2 : 1.6) : (entry.isRing ? 1.4 : 0.65))
+          : (isFinisher ? (4.5 + chain * 1.1) : (1.8 + chain * 0.6));
+        kickX = Math.max(-maxKick, Math.min(maxKick, kickX + (kdx / klen) * kAmt));
+        kickY = Math.max(-maxKick, Math.min(maxKick, kickY + (kdy / klen) * kAmt));
+
+        const targetShake = chain === 1
+          ? (isFinisher ? (entry.isRing ? 3.4 : 2.0) : (entry.isRing ? 1.8 : 0.85 + seqIdx * 0.08))
+          : Math.min(8.5, (isFinisher ? 4.8 : 2.4) + (chain - 1) * 1.5 + seqIdx * 0.14);
+        shakeAmp = Math.max(shakeAmp, targetShake);
+
         if (isFinisher) {
-          hitstopTimer = 0.032; // 尾颗 32ms 爽脆顿帧，把整串加速「空空空」一锤定音！
-          screenFlash = Math.max(screenFlash, 0.36);
-          screenFlashCol = MINES[blastCol % 4].hi;
+          zoomPunch = Math.max(zoomPunch, chain === 1 ? (entry.isRing ? 0.014 : 0.007) : Math.min(0.030, 0.016 + (chain - 2) * 0.008));
+          if (isBigWave) {
+            hitstopTimer = chain >= 3 ? 0.034 : 0.024;
+            screenFlash = Math.max(screenFlash, chain >= 3 ? 0.38 : 0.24);
+            screenFlashCol = MINES[blastCol % 4].hi;
+          }
+        } else if (chain >= 2) {
+          zoomPunch = Math.max(zoomPunch, 0.006 + seqIdx * 0.001);
         }
 
         setTimeout(() => {
@@ -1446,9 +1460,9 @@
       return;
     }
 
-    // 沉重机械推进震感（由内环往外环紧逼！）
-    shakeAmp = Math.max(shakeAmp, 3.2);
-    kickY += 3.5;
+    // 沉稳推进微震（不晃眼）
+    shakeAmp = Math.max(shakeAmp, 1.4);
+    kickY = Math.min(4.0, kickY + 1.6);
 
     const ordered = [];
     for (const d of [2, 3, 4]) {
