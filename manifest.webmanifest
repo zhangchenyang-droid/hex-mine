@@ -1,0 +1,14 @@
+{
+  "name": "深海蜂窝 · 链爆水雷",
+  "short_name": "链爆水雷",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#061019",
+  "theme_color": "#061019",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

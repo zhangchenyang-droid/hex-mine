@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta name="theme-color" content="#061019" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="链爆水雷" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<title>深海蜂窝 · 链爆水雷</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #061019;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    color: #eef9ff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stage {
+    position: relative;
+    width: min(100vw, 56.25vh);
+    height: 100vh;
+    max-width: 520px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.72);
+    background: #071420;
+  }
+  canvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block; touch-action: none;
+  }
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 14px 16px 0;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: start;
+    pointer-events: none; z-index: 4;
+  }
+  .left-col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .pill {
+    background: rgba(12, 34, 52, 0.84);
+    border: 1px solid rgba(72, 200, 232, 0.34);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 14px; font-weight: 700;
+    backdrop-filter: blur(6px);
+  }
+  #best-pill { color: #ffe072; }
+  #wave-pill { color: #7ef2ff; font-size: 13px; }
+  .center-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  #score-num {
+    font-size: 40px; font-weight: 900; line-height: 1;
+    letter-spacing: -0.5px; color: #eef9ff;
+    text-shadow: 0 3px 14px rgba(34, 211, 255, 0.35);
+    transition: transform 0.08s ease-out, color 0.1s;
+  }
+  .pip-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .pip-lbl { font-size: 11px; color: rgba(162, 218, 240, 0.78); font-weight: 600; }
+  .pip {
+    width: 16px; height: 6px; border-radius: 4px;
+    background: #42ecff;
+    box-shadow: 0 0 8px rgba(66, 236, 255, 0.55);
+    transition: background 0.18s, box-shadow 0.18s;
+  }
+  .pip.used { background: rgba(88, 138, 165, 0.25); box-shadow: none; }
+  .pip.danger { background: #ff546d; box-shadow: 0 0 10px rgba(255, 84, 109, 0.8); }
+  #streak-badge {
+    margin-top: 3px;
+    padding: 2px 11px; border-radius: 999px;
+    background: linear-gradient(135deg, #ff4d6a, #ff8f3a);
+    color: #fffdf5; font-size: 12px; font-weight: 800;
+    box-shadow: 0 3px 12px rgba(255, 77, 106, 0.45);
+    opacity: 0; transform: scale(0.85);
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  #streak-badge.show { opacity: 1; transform: scale(1); }
+  .right-col { display: flex; justify-content: flex-end; gap: 8px; pointer-events: auto; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(72, 200, 232, 0.36);
+    background: rgba(12, 34, 52, 0.84);
+    color: #dff8ff; font-size: 17px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  #hint {
+    position: absolute; bottom: 8px; left: 0; right: 0;
+    text-align: center; font-size: 12px;
+    color: rgba(154, 214, 232, 0.58);
+    pointer-events: none; z-index: 4;
+  }
+  #modal {
+    position: absolute; inset: 0; z-index: 10;
+    background: rgba(4, 12, 20, 0.74);
+    backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center;
+  }
+  #modal.show { display: flex; }
+  .card {
+    width: 82%; max-width: 340px;
+    background: linear-gradient(180deg, #0d2030, #081521);
+    border: 1.5px solid rgba(76, 212, 245, 0.48);
+    border-radius: 22px; padding: 24px 22px;
+    text-align: center;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+  }
+  .card h2 { font-size: 26px; color: #ff6278; margin-bottom: 6px; }
+  .card p { font-size: 13px; color: rgba(210, 238, 250, 0.84); margin-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+  .stat {
+    background: rgba(20, 48, 70, 0.78);
+    border-radius: 12px; padding: 9px 4px;
+  }
+  .stat .k { font-size: 11px; color: rgba(162, 212, 232, 0.72); margin-bottom: 3px; }
+  .stat .v { font-size: 19px; font-weight: 800; }
+  .btn-primary {
+    width: 100%; border: none; border-radius: 14px; padding: 12px;
+    background: linear-gradient(135deg, #1ea7c9, #24d2e6);
+    color: #031520; font-size: 17px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(36, 210, 230, 0.35);
+  }
+  .btn-primary:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="left-col">
+      <div class="pill" id="best-pill">👑 0</div>
+      <div class="pill" id="wave-pill">第 1 波</div>
+    </div>
+    <div class="center-col">
+      <div id="score-num">0</div>
+      <div class="pip-row">
+        <span class="pip-lbl">推进</span>
+        <span class="pip" id="pip0"></span>
+        <span class="pip" id="pip1"></span>
+        <span class="pip" id="pip2"></span>
+      </div>
+      <div id="streak-badge">连拆 ×2</div>
+    </div>
+    <div class="right-col">
+      <button class="icon-btn" id="btn-sound" title="开关声音">🔊</button>
+      <button class="icon-btn" id="btn-restart" title="重新开始">↻</button>
+    </div>
+  </div>
+  <div id="hint">轻点底槽 / 右键 / 滚轮 / 空格 60° 旋转 · 满环或同色 5 连爆 · 守住中央核心</div>
+  <div id="modal">
+    <div class="card">
+      <h2>核心失守</h2>
+      <p id="ov-reason">核心反应堆遭第 1 环水雷突破！</p>
+      <div class="stats">
+        <div class="stat"><div class="k">得分</div><div class="v" id="ov-score">0</div></div>
+        <div class="stat"><div class="k">坚守</div><div class="v" id="ov-wave" style="color:#69f0ff">第 1 波</div></div>
+        <div class="stat"><div class="k">最高</div><div class="v" id="ov-best" style="color:#ffe072">0</div></div>
+      </div>
+      <button class="btn-primary" id="btn-again">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const R_HEX = 4;
+  const CHAIN_MIN = 5;
+  const SQRT3 = Math.sqrt(3);
+  const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  const KEY = (q, r) => `${q},${r}`;
+
+  const MINES = [
+    { name: '烈焰雷', main: '#ff4764', hi: '#ffa6b8', deep: '#8a142c', glow: '#ff6982' },
+    { name: '电磁雷', main: '#22d3ff', hi: '#bdf5ff', deep: '#0d5278', glow: '#5ee4ff' },
+    { name: '高爆雷', main: '#ffba26', hi: '#fff0aa', deep: '#8a4d08', glow: '#ffd459' },
+    { name: '脉冲雷', main: '#b96bff', hi: '#ebd2ff', deep: '#4e1b85', glow: '#d496ff' },
+  ];
+
+  // Blossom 1:1 手感参数
+  const FEEL = {
+    pickupMorphDur: 0.10,
+    pickupStartScale: 0.66,
+    morphFollowSpeed: 18.0,
+    morphLiveBlendStart: 0.55,
+    startYOffsetCell: 0.08,
+    maxExtraLiftCells: 1.25,
+    yRampScreenRatio: 0.20,
+    yExpSharpness: 4.0,
+    aboveDampStrength: 1.0,
+    aboveDampRampCells: 2.5,
+    aboveDampSharpness: 2.0,
+    cancelFlightDur: 0.09,
+    cancelReturnExp: 3.0,
+    cancelFluidStretch: 0.22,
+    cancelSettleDur: 0.11,
+    dropAntSec: 0.03,
+    dropAntScale: 1.09,
+    dropFallSec: 0.085,
+    dropFallExp: 2.5,
+    postLockSettleSec: 0.12,
+    jellyMaxStretch: 0.16,
+    jellySquash: 0.58,
+    jellyFullSpeed: 520,
+    jellyDirResp: 8.0,
+    jellyK: 68.0,
+    jellyDamp: 9.0,
+    popStartGap: 0.125,
+    popDecay: 0.78,
+    popMinGap: 0.026,
+    blastHold: 0.085,
+    springFreq: 3.4,
+    springDamp: 0.42,
+  };
+
+  function springEase(t, freq = FEEL.springFreq, damp = FEEL.springDamp) {
+    if (t <= 0) return 0;
+    const w = Math.PI * 2 * freq;
+    const z = Math.min(0.999, Math.max(0.05, damp));
+    const wd = w * Math.sqrt(1 - z * z);
+    const dec = Math.exp(-z * w * t);
+    return 1 - dec * (Math.cos(wd * t) + (z / Math.sqrt(1 - z * z)) * Math.sin(wd * t));
+  }
+  function expEase(t, k) {
+    t = Math.max(0, Math.min(1, t));
+    const denom = 1 - Math.exp(-k);
+    return denom < 1e-6 ? t : (1 - Math.exp(-k * t)) / denom;
+  }
+  function smoothstep(e0, e1, x) {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  // ============================================================
+  // WebAudio 战术水雷清脆合成器（空心「空!」+ 咔哒落锁 + 声呐推进）
+  // ============================================================
+  const SFX = (() => {
+    let ctx = null;
+    let muted = false;
+    const SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+    const FINAL = [392.00, 440.00, 493.88, 523.25, 587.33, 659.25, 783.99, 880.00];
+
+    function ensure() {
+      if (muted) return null;
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    function sweep(f0, f1, dur, vol, type = 'sine') {
+      const c = ensure(); if (!c) return;
+      const now = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g).connect(c.destination);
+      o.start(now); o.stop(now + dur + 0.01);
+    }
+    return {
+      toggle() { muted = !muted; return muted; },
+      pick() { sweep(340, 620, 0.055, 0.14); },
+      rot() { sweep(580, 860, 0.04, 0.12); },
+      snap() { sweep(920, 1180, 0.022, 0.06); },
+      tick() { sweep(1140, 1380, 0.03, 0.07); },
+      splat() { sweep(1080, 520, 0.075, 0.13); },
+      lock() {
+        sweep(1680, 920, 0.026, 0.14, 'triangle');
+        sweep(210, 88, 0.095, 0.24, 'sine');
+      },
+      pop(seqIdx, chain, streak) {
+        const c = ensure(); if (!c) return;
+        const now = c.currentTime;
+        const idx = Math.min(SCALE.length - 1, seqIdx + (chain - 1) * 2);
+        const pitch = 1 + Math.min(0.34, Math.max(0, streak - 1) * 0.035 + seqIdx * 0.014);
+        const f = SCALE[idx] * pitch;
+        // 主空心膛音「空!」
+        const o1 = c.createOscillator(), g1 = c.createGain();
+        o1.type = 'sine';
+        o1.frequency.setValueAtTime(f * 2.25, now);
+        o1.frequency.exponentialRampToValueAtTime(f, now + 0.028);
+        g1.gain.setValueAtTime(0.0001, now);
+        g1.gain.linearRampToValueAtTime(0.28, now + 0.0025);
+        g1.gain.exponentialRampToValueAtTime(0.001, now + 0.105);
+        o1.connect(g1).connect(c.destination);
+        o1.start(now); o1.stop(now + 0.115);
+        // 高频脆点击发
+        const o2 = c.createOscillator(), g2 = c.createGain();
+        o2.type = 'triangle';
+        o2.frequency.setValueAtTime(f * 3.0, now);
+        g2.gain.setValueAtTime(0.11, now);
+        g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+        o2.connect(g2).connect(c.destination);
+        o2.start(now); o2.stop(now + 0.026);
+      },
+      sonar() {
+        sweep(1046.5, 1020, 0.26, 0.13, 'sine');
+        sweep(135, 62, 0.24, 0.22, 'sine');
+      },
+      warn() {
+        sweep(880, 880, 0.075, 0.11, 'triangle');
+        setTimeout(() => sweep(880, 880, 0.075, 0.11, 'triangle'), 120);
+      },
+      finalStage(stage) {
+        const c = ensure(); if (!c) return;
+        const f = FINAL[Math.max(0, Math.min(FINAL.length - 1, stage - 1))];
+        sweep(f, f * 1.005, 0.28, 0.13, 'sine');
+        sweep(f * 1.5, f * 1.505, 0.26, 0.06, 'sine');
+      },
+      praise(tier) {
+        const chords = [[523.25, 659.25, 783.99], [587.33, 739.99, 880, 1174.66], [523.25, 659.25, 783.99, 1046.5, 1318.5]];
+        const ch = chords[Math.max(0, Math.min(2, tier))];
+        ch.forEach((f, i) => setTimeout(() => sweep(f, f, 0.34, 0.09, 'sine'), i * 48));
+      },
+      gameOver() {
+        sweep(170, 34, 0.58, 0.30, 'sawtooth');
+        sweep(520, 90, 0.22, 0.16, 'triangle');
+      },
+    };
+  })();
+
+  // ============================================================
+  // 离屏高清金属水雷精灵缓存（128x128）
+  // ============================================================
+  function makeMineSprite(colIdx, armed, prism) {
+    const S = 128, c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const g = c.getContext('2d');
+    const cx = S / 2, cy = S / 2;
+    const meta = MINES[colIdx % 4];
+    const main = prism ? '#fff1a8' : meta.main;
+    const hi = prism ? '#ffffff' : meta.hi;
+    const deep = prism ? '#3a4a7a' : meta.deep;
+    const bodyR = S * (armed ? 0.34 : 0.32);
+
+    // 1. 外能量晕
+    const halo = g.createRadialGradient(cx, cy, bodyR * 0.6, cx, cy, S * 0.49);
+    halo.addColorStop(0, armed ? main : 'rgba(0,0,0,0)');
+    halo.addColorStop(0.55, armed ? main + 'aa' : main + '36');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = halo;
+    g.beginPath(); g.arc(cx, cy, S * 0.49, 0, Math.PI * 2); g.fill();
+
+    // 2. 6 根深海水雷触角
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(a);
+      const pg = g.createLinearGradient(bodyR * 0.85, 0, S * 0.455, 0);
+      pg.addColorStop(0, '#1f3140');
+      pg.addColorStop(0.55, '#466173');
+      pg.addColorStop(1, armed ? hi : main);
+      g.fillStyle = pg;
+      g.beginPath();
+      g.moveTo(bodyR * 0.82, -5.5);
+      g.lineTo(S * 0.45, -3.2);
+      g.arc(S * 0.45, 0, 3.2, -Math.PI / 2, Math.PI / 2);
+      g.lineTo(bodyR * 0.82, 5.5);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+
+    // 3. 钛合金球壳
+    const hull = g.createRadialGradient(cx - bodyR * 0.32, cy - bodyR * 0.35, bodyR * 0.1, cx, cy, bodyR);
+    hull.addColorStop(0, '#5c788a');
+    hull.addColorStop(0.45, '#1d2d3b');
+    hull.addColorStop(0.85, deep);
+    hull.addColorStop(1, main);
+    g.fillStyle = hull;
+    g.beginPath(); g.arc(cx, cy, bodyR, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = armed ? '#fff6cc' : 'rgba(255,255,255,0.22)';
+    g.lineWidth = armed ? 2.5 : 1.5;
+    g.stroke();
+
+    // 4. 黑色嵌入环
+    g.fillStyle = '#071018';
+    g.beginPath(); g.arc(cx, cy, bodyR * 0.72, 0, Math.PI * 2); g.fill();
+
+    // 5. 中央发光频段核心晶镜
+    const coreR = bodyR * (armed ? 0.66 : 0.60);
+    if (prism) {
+      const cg = g.createConicGradient(0, cx, cy);
+      cg.addColorStop(0, '#ff4d6a'); cg.addColorStop(0.25, '#ffca3a');
+      cg.addColorStop(0.5, '#22e3ff'); cg.addColorStop(0.75, '#c070ff'); cg.addColorStop(1, '#ff4d6a');
+      g.fillStyle = cg;
+    } else {
+      const cg = g.createRadialGradient(cx - coreR * 0.22, cy - coreR * 0.24, coreR * 0.08, cx, cy, coreR);
+      cg.addColorStop(0, armed ? '#ffffff' : hi);
+      cg.addColorStop(0.55, main);
+      cg.addColorStop(1, deep);
+      g.fillStyle = cg;
+    }
+    g.beginPath(); g.arc(cx, cy, coreR, 0, Math.PI * 2); g.fill();
+
+    // 6. 玻璃反光点
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.beginPath();
+    g.ellipse(cx - coreR * 0.30, cy - coreR * 0.30, coreR * 0.24, coreR * 0.14, -Math.PI / 4, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
+
+  const SPRITES = {
+    idle: MINES.map((_, i) => makeMineSprite(i, false, false)),
+    armed: MINES.map((_, i) => makeMineSprite(i, true, false)),
+    prismIdle: makeMineSprite(0, false, true),
+    prismArmed: makeMineSprite(0, true, true),
+  };
+  const getSprite = (col, armed = false) =>
+    col < 0 ? (armed ? SPRITES.prismArmed : SPRITES.prismIdle) : (armed ? SPRITES.armed[col % 4] : SPRITES.idle[col % 4]);
+
+  // ============================================================
+  // 六边形坐标系工具
+  // ============================================================
+  const hexDist = (q, r) => (Math.abs(q) + Math.abs(q + r) + Math.abs(r)) >> 1;
+  const hexUnit = (q, r) => ({ x: SQRT3 * (q + r * 0.5), y: 1.5 * r });
+  function rotAxialCW(q, r, steps = 1) {
+    let cq = q, cr = r;
+    const s = ((steps % 6) + 6) % 6;
+    for (let i = 0; i < s; i++) { const nq = -cr, nr = cq + cr; cq = nq; cr = nr; }
+    return [cq, cr];
+  }
+
+  const ALL_HEXES = [];
+  const RING_HEXES = { 1: [], 2: [], 3: [], 4: [] };
+  for (let q = -R_HEX; q <= R_HEX; q++) {
+    for (let r = -R_HEX; r <= R_HEX; r++) {
+      const d = hexDist(q, r);
+      if (d >= 1 && d <= R_HEX) {
+        ALL_HEXES.push([q, r]);
+        RING_HEXES[d].push([q, r]);
+      }
+    }
+  }
+  for (const d of [1, 2, 3, 4]) {
+    RING_HEXES[d].sort((a, b) => {
+      const pa = hexUnit(a[0], a[1]), pb = hexUnit(b[0], b[1]);
+      return Math.atan2(pa.y, pa.x) - Math.atan2(pb.y, pb.x);
+    });
+  }
+
+  // ============================================================
+  // Canvas 与布局状态
+  // ============================================================
+  const stage = document.getElementById('stage');
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const elScore = document.getElementById('score-num');
+  const elBest = document.getElementById('best-pill');
+  const elWave = document.getElementById('wave-pill');
+  const elStreak = document.getElementById('streak-badge');
+  const elPips = [0, 1, 2].map(i => document.getElementById('pip' + i));
+  const elModal = document.getElementById('modal');
+  const elOvReason = document.getElementById('ov-reason');
+  const elOvScore = document.getElementById('ov-score');
+  const elOvWave = document.getElementById('ov-wave');
+  const elOvBest = document.getElementById('ov-best');
+
+  let W = 450, H = 800, DPR = 1;
+  let boardCX = 225, boardCY = 360, boardR = 190, hexSize = 24, trayY = 660;
+
+  function hexToPx(q, r) {
+    const u = hexUnit(q, r);
+    return { x: boardCX + u.x * hexSize, y: boardCY + u.y * hexSize };
+  }
+  function pxToHex(x, y) {
+    const lx = x - boardCX, ly = y - boardCY;
+    const qf = (SQRT3 / 3 * lx - ly / 3) / hexSize;
+    const rf = (2 / 3 * ly) / hexSize;
+    const sf = -qf - rf;
+    let rq = Math.round(qf), rr = Math.round(rf), rs = Math.round(sf);
+    const dq = Math.abs(rq - qf), dr = Math.abs(rr - rf), ds = Math.abs(rs - sf);
+    if (dq > dr && dq > ds) rq = -rr - rs;
+    else if (dr > ds) rr = -rq - rs;
+    return [rq, rr];
+  }
+  function traySlotCenter(idx) {
+    const span = Math.min(W * 0.88, 420);
+    return { x: W * 0.5 + (idx - 1) * (span / 3), y: trayY };
+  }
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    const topSafe = Math.max(106, H * 0.145);
+    const trayH = Math.max(128, Math.min(185, H * 0.215));
+    const availH = Math.max(200, H - topSafe - trayH - 12);
+    const availW = Math.max(200, W - 18);
+    boardR = Math.min(availW, availH) * 0.48;
+    hexSize = boardR / (SQRT3 * (R_HEX + 0.56));
+    boardCX = W * 0.5;
+    boardCY = topSafe + availH * 0.5;
+    trayY = boardCY + boardR + trayH * 0.50;
+
+    for (const m of board.values()) {
+      const p = hexToPx(m.q, m.r);
+      m.tx = p.x; m.ty = p.y;
+      if (!resolving) { m.x = p.x; m.y = p.y; }
+    }
+  }
+  window.addEventListener('resize', resize);
+
+  // ============================================================
+  // 游戏核心状态
+  // ============================================================
+  const board = new Map();
+  let tray = [null, null, null];
+  let trayAnim = [1, 1, 1];
+  let waves = [], empOrbs = [], scoreOrbs = [], particles = [], floats = [], banners = [];
+  const hexFlashes = new Map();
+
+  let score = 0, displayScore = 0, bestScore = Number(localStorage.getItem('hex_mine_best') || 0);
+  let scorePop = 0, wave = 1, streak = 0, activeChain = 0, earnPrism = false;
+  let resolving = false, gameOver = false, dangerLevel = 0;
+  let sweepAngle = 0, sweepFlash = 0, rimGlow = 0, rimColor = '#ffba26', shakeAmp = 0, elapsed = 0;
+
+  let dropping = null, cancelFlight = null;
+  let drag = {
+    active: false, moved: false, trayIdx: -1,
+    startX: 0, startY: 0, curX: 0, curY: 0,
+    baseYOff: 0, x: 0, y: 0,
+    morphActive: false, morphT: 0, morphStartX: 0, morphStartY: 0,
+    morphSmoothX: 0, morphSmoothY: 0,
+    snapValid: false, snapAnchor: null, lastSnapKey: '',
+    snapCells: [], previewClear: new Set(), previewRings: [], previewEmp: new Set(),
+    jLastX: 0, jLastY: 0, jHasLast: false,
+    jDblX: 0, jDblY: 0, jVal: 0, jVel: 0, jStretch: 0, jDirX: 1, jDirY: 0,
+  };
+
+  function spawnMine(q, r, col, instant = false, fromPos = null) {
+    const p = hexToPx(q, r);
+    const m = {
+      q, r, col,
+      x: fromPos ? fromPos.x : p.x,
+      y: fromPos ? fromPos.y : p.y,
+      tx: p.x, ty: p.y,
+      scale: instant ? 1 : 0.72,
+      scaleV: instant ? 0 : 7.2,
+      flash: instant ? 0 : 0.85,
+      swelling: false, armed: false, popping: false,
+    };
+    board.set(KEY(q, r), m);
+    return m;
+  }
+
+  function getColorCluster(sq, sr, targetCol, virtual = null) {
+    const sk = KEY(sq, sr);
+    const vis = new Set([sk]);
+    const res = [{ q: sq, r: sr, d: 0 }];
+    const qArr = [{ q: sq, r: sr, d: 0 }];
+    while (qArr.length) {
+      const cur = qArr.shift();
+      for (const [dq, dr] of DIRS) {
+        const nq = cur.q + dq, nr = cur.r + dr, nk = KEY(nq, nr);
+        if (vis.has(nk)) continue;
+        let ncol = -99;
+        if (virtual && virtual.has(nk)) ncol = virtual.get(nk);
+        else {
+          const m = board.get(nk);
+          if (m && !m.popping) ncol = m.col;
+          else continue;
+        }
+        if (ncol === targetCol || ncol === -1) {
+          vis.add(nk);
+          const item = { q: nq, r: nr, d: cur.d + 1 };
+          res.push(item);
+          qArr.push(item);
+        }
+      }
+    }
+    return res;
+  }
+
+  function findFullRings(virtual = null) {
+    const out = [];
+    for (const d of [1, 2, 3, 4]) {
+      let ok = true;
+      for (const [q, r] of RING_HEXES[d]) {
+        const k = KEY(q, r);
+        const m = board.get(k);
+        if (!(virtual && virtual.has(k)) && !(m && !m.popping)) { ok = false; break; }
+      }
+      if (ok) out.push(d);
+    }
+    return out;
+  }
+
+  function findAllClearable() {
+    const rings = findFullRings();
+    const chains = [];
+    const seen = new Set();
+    for (const [k, m] of board.entries()) {
+      if (m.popping || seen.has(k) || m.col < 0) continue;
+      const cl = getColorCluster(m.q, m.r, m.col);
+      cl.forEach(it => seen.add(KEY(it.q, it.r)));
+      if (cl.length >= CHAIN_MIN) chains.push({ col: m.col, items: cl });
+    }
+    return { rings, chains };
+  }
+
+  function pieceCentroid(piece, sz) {
+    let sx = 0, sy = 0;
+    for (const n of piece.nodes) {
+      const u = hexUnit(n.q, n.r);
+      sx += u.x * sz; sy += u.y * sz;
+    }
+    return { x: sx / piece.nodes.length, y: sy / piece.nodes.length };
+  }
+
+  function makePiece(forceCol = -1, forceSingle = false) {
+    if (earnPrism) {
+      earnPrism = false;
+      return { prism: true, visRot: 0, nodes: [{ q: 0, r: 0, col: -1 }] };
+    }
+    const cMain = forceCol >= 0 ? forceCol : (Math.random() * 4) | 0;
+    const cAlt = (cMain + 1 + ((Math.random() * 3) | 0)) % 4;
+    const rot = (Math.random() * 6) | 0;
+    const rv = forceSingle ? 0.99 : Math.random();
+    let nodes;
+    if (rv < 0.30) {
+      const same = Math.random() < 0.65;
+      nodes = [{ q: 0, r: 0, col: cMain }, { q: 1, r: 0, col: same ? cMain : cAlt }];
+    } else if (rv < 0.56) {
+      const same3 = Math.random() < 0.52;
+      nodes = [{ q: 0, r: 0, col: cMain }, { q: 1, r: 0, col: cMain }, { q: -1, r: 1, col: same3 ? cMain : cAlt }];
+    } else if (rv < 0.76) {
+      const same3 = Math.random() < 0.55;
+      nodes = [{ q: 0, r: 0, col: cMain }, { q: 1, r: 0, col: cMain }, { q: 0, r: 1, col: same3 ? cMain : cAlt }];
+    } else if (rv < 0.90) {
+      const same3 = Math.random() < 0.55;
+      nodes = [{ q: -1, r: 0, col: cMain }, { q: 0, r: 0, col: cMain }, { q: 1, r: 0, col: same3 ? cMain : cAlt }];
+    } else {
+      nodes = [{ q: 0, r: 0, col: cMain }];
+    }
+    for (const n of nodes) {
+      const [nq, nr] = rotAxialCW(n.q, n.r, rot);
+      n.q = nq; n.r = nr;
+    }
+    return { prism: false, visRot: 0, nodes };
+  }
+
+  function canPlaceAt(piece, aq, ar) {
+    for (const n of piece.nodes) {
+      const q = aq + n.q, r = ar + n.r;
+      const d = hexDist(q, r);
+      if (d < 1 || d > R_HEX || board.has(KEY(q, r))) return false;
+    }
+    return true;
+  }
+
+  function canFitAnywhere(piece) {
+    for (let rot = 0; rot < 6; rot++) {
+      for (const [cq, cr] of ALL_HEXES) {
+        if (board.has(KEY(cq, cr))) continue;
+        let ok = true;
+        for (const n of piece.nodes) {
+          const [oq, or] = rotAxialCW(n.q, n.r, rot);
+          const tq = cq + oq, tr = cr + or, d = hexDist(tq, tr);
+          if (d < 1 || d > R_HEX || board.has(KEY(tq, tr))) { ok = false; break; }
+        }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasAnyValidMove() {
+    return tray.some(p => p && canFitAnywhere(p));
+  }
+
+  function dealThree(animate = true) {
+    let rescueCol = -1;
+    for (const [q, r] of RING_HEXES[1]) {
+      const m = board.get(KEY(q, r));
+      if (m && m.col >= 0) { rescueCol = m.col; break; }
+    }
+    if (rescueCol < 0) {
+      let bestLen = 0;
+      const seen = new Set();
+      for (const [k, m] of board.entries()) {
+        if (seen.has(k) || m.col < 0) continue;
+        const cl = getColorCluster(m.q, m.r, m.col);
+        cl.forEach(it => seen.add(KEY(it.q, it.r)));
+        if (cl.length > bestLen && cl.length < CHAIN_MIN) { bestLen = cl.length; rescueCol = m.col; }
+      }
+    }
+    let p0 = makePiece(rescueCol, false);
+    const p1 = makePiece(-1, false);
+    const p2 = makePiece(-1, false);
+    if (board.size < ALL_HEXES.length && !canFitAnywhere(p0) && !canFitAnywhere(p1) && !canFitAnywhere(p2)) {
+      p0 = makePiece(rescueCol, true);
+    }
+    tray = [p0, p1, p2];
+    if (animate) { trayAnim = [0, -0.07, -0.14]; SFX.pick(); }
+    else trayAnim = [1, 1, 1];
+  }
+
+  function spawnRingSeeds(ringD, count) {
+    const cells = RING_HEXES[ringD];
+    const startIdx = (Math.random() * cells.length) | 0;
+    let placed = 0, idx = 0;
+    while (placed < count && idx < cells.length * 2) {
+      const [q, r] = cells[(startIdx + idx) % cells.length];
+      if (!board.has(KEY(q, r))) {
+        const col = (Math.random() * 4) | 0;
+        const m = spawnMine(q, r, col, true);
+        if (getColorCluster(q, r, col).length >= CHAIN_MIN) m.col = (col + 1) % 4;
+        placed++;
+      }
+      idx += (placed % 3 !== 0) ? 1 : 2;
+    }
+  }
+
+  function updateHUD() {
+    elBest.textContent = `👑 ${bestScore}`;
+    elWave.textContent = `第 ${wave} 波`;
+    if (activeChain >= 2) {
+      elStreak.textContent = `链式殉爆 ×${activeChain}`;
+      elStreak.classList.add('show');
+    } else if (streak >= 2) {
+      elStreak.textContent = `连拆 ×${streak}`;
+      elStreak.classList.add('show');
+    } else {
+      elStreak.classList.remove('show');
+    }
+    const rem = tray.filter(Boolean).length;
+    elPips.forEach((p, i) => {
+      p.classList.toggle('used', i >= rem);
+      p.classList.toggle('danger', i < rem && dangerLevel > 0.5);
+    });
+  }
+
+  function startNewGame() {
+    board.clear();
+    waves = []; empOrbs = []; scoreOrbs = []; particles = []; floats = []; banners = [];
+    hexFlashes.clear();
+    dropping = null; cancelFlight = null; drag.active = false;
+    score = 0; displayScore = 0; scorePop = 0; wave = 1; streak = 0; activeChain = 0;
+    earnPrism = false; resolving = false; gameOver = false; dangerLevel = 0;
+    sweepFlash = 0; rimGlow = 0; shakeAmp = 0;
+    elModal.classList.remove('show');
+    spawnRingSeeds(3, 6);
+    spawnRingSeeds(4, 9);
+    dealThree(false);
+    updateHUD();
+  }
+
+  function addScore(pts, x = 0, y = 0, label = '', col = '#ffffff') {
+    score += pts;
+    scorePop = Math.min(1, scorePop + (pts >= 150 ? 0.95 : 0.45));
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('hex_mine_best', String(bestScore));
+    }
+    if (label) floats.push({ x, y, vy: -64, text: label, col, size: pts >= 220 ? 28 : 22, life: 1.0, max: 1.0 });
+    updateHUD();
+  }
+
+  function spawnBanner(text, sub, style) {
+    banners.push({ text, sub, style, t: 0, dur: 1.08 });
+  }
+
+  function emitBurst(x, y, colIdx, mega) {
+    const meta = MINES[colIdx % 4];
+    const cnt = mega ? 18 : 11;
+    for (let i = 0; i < cnt; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 95 + Math.random() * (mega ? 210 : 145);
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        r: 3 + Math.random() * (mega ? 4.5 : 3.2),
+        col: i % 3 === 0 ? '#fffbe0' : (i % 2 === 0 ? meta.hi : meta.main),
+        life: 0.42 + Math.random() * 0.28, max: 0.7,
+        rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 10,
+      });
+    }
+  }
+
+  // ============================================================
+  // Blossom 底槽点击起手 → 两段动态抬升 → 60° 旋钮 → 磁吸填空
+  // ============================================================
+  function computeLiftedPos(px, py) {
+    const cellPx = hexSize * SQRT3;
+    const upDist = Math.max(0, drag.startY - py);
+    const rampPx = Math.max(1, H * FEEL.yRampScreenRatio);
+    const extraT = expEase(upDist / rampPx, FEEL.yExpSharpness);
+    const extraY = -cellPx * FEEL.maxExtraLiftCells * extraT;
+    let tx = px, ty = py + drag.baseYOff + extraY;
+
+    const topY = boardCY - boardR;
+    if (ty < topY) {
+      const excess = topY - ty;
+      const rampW = Math.max(1, FEEL.aboveDampRampCells * cellPx);
+      const res = FEEL.aboveDampStrength * (excess / rampW) * FEEL.aboveDampSharpness;
+      ty = topY - excess / (1 + res);
+    }
+    return { x: tx, y: ty };
+  }
+
+  function rotatePiece(piece, dir = 1) {
+    if (!piece || piece.nodes.length <= 1) return;
+    for (const n of piece.nodes) {
+      const [nq, nr] = rotAxialCW(n.q, n.r, dir);
+      n.q = nq; n.r = nr;
+    }
+    piece.visRot -= dir * (Math.PI / 3);
+    SFX.rot();
+  }
+
+  function getLocalPos(ev) {
+    const rect = cv.getBoundingClientRect();
+    return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  }
+
+  cv.addEventListener('pointerdown', (ev) => {
+    if (gameOver || resolving) return;
+    if (ev.button === 2) {
+      if (drag.active && tray[drag.trayIdx]) rotatePiece(tray[drag.trayIdx], 1);
+      return;
+    }
+    const { x, y } = getLocalPos(ev);
+    if (y < boardCY + boardR - 22) return;
+    for (let i = 0; i < 3; i++) {
+      if (!tray[i]) continue;
+      if (cancelFlight && cancelFlight.trayIdx === i) continue;
+      const slot = traySlotCenter(i);
+      if (Math.hypot(x - slot.x, y - slot.y) < 70) {
+        cv.setPointerCapture(ev.pointerId);
+        drag.active = true;
+        drag.moved = false;
+        drag.trayIdx = i;
+        drag.startX = x; drag.startY = y;
+        drag.curX = x; drag.curY = y;
+        const cellPx = hexSize * SQRT3;
+        const spawnY = (boardCY + boardR) + FEEL.startYOffsetCell * cellPx;
+        drag.baseYOff = spawnY - y;
+        drag.morphActive = true;
+        drag.morphT = 0;
+        drag.morphStartX = slot.x; drag.morphStartY = slot.y;
+        const t0 = computeLiftedPos(x, y);
+        drag.morphSmoothX = t0.x; drag.morphSmoothY = t0.y;
+        drag.x = slot.x; drag.y = slot.y;
+        drag.snapValid = false; drag.lastSnapKey = '';
+        drag.jHasLast = false; drag.jDblX = 0; drag.jDblY = 0;
+        drag.jVal = 0; drag.jVel = 0; drag.jStretch = 0;
+        SFX.pick();
+        return;
+      }
+    }
+  });
+
+  cv.addEventListener('pointermove', (ev) => {
+    if (!drag.active) return;
+    const { x, y } = getLocalPos(ev);
+    drag.curX = x; drag.curY = y;
+    if (Math.hypot(x - drag.startX, y - drag.startY) > 10) drag.moved = true;
+  });
+
+  function finishDrag() {
+    if (!drag.active) return;
+    const idx = drag.trayIdx;
+    const moved = drag.moved;
+    const valid = drag.snapValid;
+    const anchor = drag.snapAnchor;
+    const relX = drag.x, relY = drag.y;
+    const homeX = drag.morphStartX, homeY = drag.morphStartY;
+    drag.active = false;
+    drag.morphActive = false;
+    drag.trayIdx = -1;
+    drag.snapValid = false;
+    drag.snapCells = [];
+    drag.previewClear.clear();
+    drag.previewRings = [];
+    drag.previewEmp.clear();
+
+    if (!moved) {
+      if (tray[idx]) rotatePiece(tray[idx], 1);
+      return;
+    }
+    if (valid && anchor && tray[idx]) {
+      startDropLock(idx, anchor[0], anchor[1], relX, relY);
+    } else if (tray[idx]) {
+      const dist = Math.hypot(relX - homeX, relY - homeY);
+      const refD = Math.max(1, homeY - (boardCY - boardR));
+      cancelFlight = {
+        piece: tray[idx], trayIdx: idx,
+        sx: relX, sy: relY, hx: homeX, hy: homeY,
+        t: 0, dur: Math.max(0.035, FEEL.cancelFlightDur * Math.max(0.25, Math.min(1, dist / refD))),
+        phase: 'fly',
+      };
+    }
+  }
+  cv.addEventListener('pointerup', finishDrag);
+  cv.addEventListener('pointercancel', finishDrag);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('wheel', (e) => {
+    if (drag.active && tray[drag.trayIdx]) rotatePiece(tray[drag.trayIdx], e.deltaY > 0 ? 1 : -1);
+  }, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (drag.active && tray[drag.trayIdx] && (e.code === 'Space' || e.code === 'KeyR')) {
+      e.preventDefault();
+      rotatePiece(tray[drag.trayIdx], 1);
+    }
+  });
+
+  document.getElementById('btn-sound').onclick = (e) => {
+    const m = SFX.toggle();
+    e.currentTarget.textContent = m ? '🔇' : '🔊';
+  };
+  document.getElementById('btn-restart').onclick = startNewGame;
+  document.getElementById('btn-again').onclick = startNewGame;
+
+  // ============================================================
+  // 落槽嵌入「咔哒!」→ 满环 / 5连链爆 + 冲击波震退 → 波次向心推进
+  // ============================================================
+  const wait = (ms) => new Promise(res => setTimeout(res, ms));
+
+  function startDropLock(trayIdx, aq, ar, sx, sy) {
+    const piece = tray[trayIdx];
+    tray[trayIdx] = null;
+    resolving = true;
+    updateHUD();
+    const c = pieceCentroid(piece, hexSize);
+    const ap = hexToPx(aq, ar);
+    dropping = {
+      piece, aq, ar,
+      sx, sy, tx: ap.x + c.x, ty: ap.y + c.y,
+      t: 0,
+    };
+  }
+
+  async function lockDroppingPiece(piece, aq, ar) {
+    const placed = [];
+    for (const n of piece.nodes) {
+      const q = aq + n.q, r = ar + n.r;
+      const m = spawnMine(q, r, piece.prism ? -1 : n.col, false);
+      m.scale = 1.18; m.scaleV = -4.0;
+      hexFlashes.set(KEY(q, r), 1.0);
+      placed.push([q, r]);
+    }
+    SFX.lock();
+    shakeAmp = Math.max(shakeAmp, 1.8);
+    const ap = hexToPx(aq, ar);
+    waves.push({ x: ap.x, y: ap.y, r: 8, maxR: hexSize * 2.6, amp: 0.45, col: '#6befff' });
+
+    await wait(FEEL.postLockSettleSec * 1000);
+    if (gameOver) return;
+
+    const { rings, chains } = findAllClearable();
+    if (rings.length || chains.length) {
+      streak++;
+      activeChain = 1;
+      await runDetonationWave(rings, chains, placed, 1);
+    } else {
+      streak = 0;
+      activeChain = 0;
+      addScore(placed.length * 10);
+      await afterActionResolved();
+    }
+  }
+
+  async function runDetonationWave(rings, chains, seedCells, chain) {
+    activeChain = chain;
+    updateHUD();
+
+    const popSet = new Set();
+    const ordered = [];
+    const seedKeys = new Set(seedCells.map(([q, r]) => KEY(q, r)));
+
+    for (const d of rings) {
+      const cells = RING_HEXES[d];
+      let startIdx = 0;
+      for (let i = 0; i < cells.length; i++) {
+        if (seedKeys.has(KEY(cells[i][0], cells[i][1]))) { startIdx = i; break; }
+      }
+      for (let k = 0; k < cells.length; k++) {
+        const [q, r] = cells[(startIdx + k) % cells.length];
+        const key = KEY(q, r), m = board.get(key);
+        if (m && !popSet.has(key)) {
+          popSet.add(key); m.popping = true;
+          ordered.push({ q, r, m, col: m.col, isRing: true });
+        }
+      }
+    }
+
+    for (const ch of chains) {
+      ch.items.sort((a, b) => a.d - b.d);
+      for (const it of ch.items) {
+        const key = KEY(it.q, it.r), m = board.get(key);
+        if (m && !popSet.has(key)) {
+          popSet.add(key); m.popping = true;
+          ordered.push({ q: it.q, r: it.r, m, col: ch.col, isRing: false });
+        }
+      }
+    }
+
+    if (!ordered.length) { await afterActionResolved(); return; }
+
+    const leadCol = ordered[0].col >= 0 ? ordered[0].col : 1;
+    let sumX = 0, sumY = 0;
+    const empTasks = [];
+    const empTargets = new Set();
+    const knockedCands = new Set();
+
+    let accDelay = 0;
+    const startGap = chain === 1 ? FEEL.popStartGap : Math.max(0.075, FEEL.popStartGap - chain * 0.015);
+    const minGap = chain === 1 ? FEEL.popMinGap : Math.max(0.020, FEEL.popMinGap - 0.004);
+
+    ordered.forEach((entry, seqIdx) => {
+      const p = hexToPx(entry.q, entry.r);
+      sumX += p.x; sumY += p.y;
+      const blastCol = entry.col >= 0 ? entry.col : leadCol;
+      const popAt = accDelay;
+      accDelay += Math.max(minGap, startGap * Math.pow(FEEL.popDecay, seqIdx));
+
+      let empSent = false;
+      for (const [dq, dr] of DIRS) {
+        const nq = entry.q + dq, nr = entry.r + dr, nk = KEY(nq, nr);
+        const nb = board.get(nk);
+        if (!nb || popSet.has(nk)) continue;
+        knockedCands.add(nk);
+        if (!empSent && !empTargets.has(nk) && nb.col !== blastCol && nb.col >= 0) {
+          empTargets.add(nk); empSent = true;
+          empTasks.push({ fx: p.x, fy: p.y, tq: nq, tr: nr, col: blastCol, delay: popAt + 0.06 });
+        }
+      }
+
+      // 调度单颗加速引爆「空!」
+      const swellAt = Math.max(0, popAt - 0.04);
+      setTimeout(() => {
+        if (board.get(KEY(entry.q, entry.r)) !== entry.m) return;
+        entry.m.swelling = true; entry.m.scale = 1.26; entry.m.scaleV = 4.4; entry.m.flash = 0.78;
+      }, swellAt * 1000);
+
+      setTimeout(() => {
+        if (board.get(KEY(entry.q, entry.r)) !== entry.m) return;
+        const mega = entry.isRing || ordered.length >= 8;
+        entry.m.swelling = false; entry.m.armed = true;
+        entry.m.scale = 1.46; entry.m.scaleV = 5.4; entry.m.flash = 1.0;
+        SFX.pop(seqIdx, chain, streak);
+        const meta = MINES[blastCol % 4];
+        hexFlashes.set(KEY(entry.q, entry.r), 1.0);
+        waves.push({ x: p.x, y: p.y, r: 8, maxR: hexSize * (mega ? 4.4 : 3.0), amp: mega ? 0.85 : 0.62, col: meta.main });
+        shakeAmp = Math.max(shakeAmp, Math.min(7.5, 2.0 + chain * 1.1 + seqIdx * 0.16));
+        rimGlow = Math.max(rimGlow, Math.min(1.0, 0.45 + chain * 0.24));
+        rimColor = meta.main;
+
+        setTimeout(() => {
+          emitBurst(p.x, p.y, blastCol, mega);
+          if (board.get(KEY(entry.q, entry.r)) === entry.m) board.delete(KEY(entry.q, entry.r));
+        }, FEEL.blastHold * 1000);
+      }, popAt * 1000);
+    });
+
+    empTasks.forEach(et => {
+      setTimeout(() => {
+        const nk = KEY(et.tq, et.tr), nb = board.get(nk);
+        if (!nb || nb.popping) return;
+        const tp = hexToPx(et.tq, et.tr);
+        empOrbs.push({ fx: et.fx, fy: et.fy, tx: tp.x, ty: tp.y, col: et.col, t: 0, dur: 0.15 });
+        setTimeout(() => {
+          const cur = board.get(nk);
+          if (!cur || cur.popping) return;
+          cur.col = et.col; cur.scale = 1.32; cur.scaleV = 4.6; cur.flash = 1.0;
+          hexFlashes.set(nk, 0.85);
+          SFX.splat();
+        }, 140);
+      }, et.delay * 1000);
+    });
+
+    if (rings.length || chain >= 3 || ordered.length >= 9) earnPrism = true;
+
+    const cx = sumX / ordered.length, cy = sumY / ordered.length;
+    const ringBonus = 160 * rings.length;
+    const cMult = chain === 1 ? 1 : (chain === 2 ? 2.4 : (chain === 3 ? 4.5 : chain * 2));
+    const sMult = 1 + Math.max(0, streak - 1) * 0.25;
+    const pts = Math.round((ordered.length * 28 + ringBonus) * cMult * sMult);
+
+    setTimeout(() => {
+      addScore(pts, cx, cy, `+${pts}`, (chain >= 2 || rings.length) ? '#ffe27a' : '#eaf9ff');
+      const glow = MINES[leadCol % 4].glow;
+      const orbCnt = Math.min(8, 3 + chain * 2 + rings.length * 2);
+      for (let i = 0; i < orbCnt; i++) {
+        scoreOrbs.push({
+          x0: cx + (Math.random() - 0.5) * 32, y0: cy + (Math.random() - 0.5) * 32,
+          ctrlX: cx + (Math.random() - 0.5) * 180, ctrlY: cy - 150,
+          tx: W * 0.5, ty: 44, t: -i * 0.04, dur: 0.4 + Math.random() * 0.08, col: glow,
+        });
+      }
+      if (rings.length >= 2) { spawnBanner('双环爆穿!!', `满环全清 ×${rings.length}`, 'crimson'); SFX.praise(2); }
+      else if (rings.length === 1) { spawnBanner('满环爆破!', '严丝合缝清环', 'gold'); SFX.praise(2); }
+      else if (chain >= 3) { spawnBanner('全海殉爆!', `链式引爆 ×${chain}`, 'crimson'); SFX.praise(2); }
+      else if (chain === 2) { spawnBanner('改频连爆!', '连锁引爆 ×2', 'gold'); SFX.praise(1); }
+      else if (ordered.length >= 8) { spawnBanner('高能清雷!', `${ordered.length} 雷齐爆`, 'gold'); SFX.praise(1); }
+      else if (streak >= 3) { spawnBanner(`连拆 ×${streak}!`, '', 'gold'); SFX.praise(0); }
+    }, Math.min(accDelay, 0.22) * 1000);
+
+    setTimeout(() => SFX.finalStage(Math.min(8, streak + chain - 1)), Math.max(50, (accDelay - 0.08) * 1000));
+
+    await wait((accDelay + 0.30) * 1000);
+    if (gameOver) return;
+
+    // 冲击波径向击退：把爆炸旁边的威胁水雷往外圈震退 1 环！
+    const pushed = applyShockwaveKnockback(knockedCands);
+    if (pushed > 0) {
+      floats.push({ x: cx, y: cy - 24, vy: -52, text: `冲击波震退 ×${pushed}!`, col: '#8cf5ff', size: 19, life: 1.05, max: 1.05 });
+      await wait(160);
+      if (gameOver) return;
+    }
+
+    const next = findAllClearable();
+    if (next.rings.length || next.chains.length) {
+      await runDetonationWave(next.rings, next.chains, [], chain + 1);
+    } else {
+      await afterActionResolved();
+    }
+  }
+
+  function applyShockwaveKnockback(candKeys) {
+    const list = [];
+    for (const k of candKeys) {
+      const m = board.get(k);
+      if (m && !m.popping && hexDist(m.q, m.r) < R_HEX) list.push(m);
+    }
+    list.sort((a, b) => hexDist(b.q, b.r) - hexDist(a.q, a.r));
+    let pushed = 0;
+    for (const m of list) {
+      if (board.get(KEY(m.q, m.r)) !== m) continue;
+      const curD = hexDist(m.q, m.r);
+      const u = hexUnit(m.q, m.r), len = Math.hypot(u.x, u.y) || 1;
+      const ox = u.x / len, oy = u.y / len;
+      let best = null, bestDot = -2;
+      for (const [dq, dr] of DIRS) {
+        const nq = m.q + dq, nr = m.r + dr;
+        if (hexDist(nq, nr) === curD + 1 && !board.has(KEY(nq, nr))) {
+          const nu = hexUnit(nq, nr), nl = Math.hypot(nu.x, nu.y) || 1;
+          const dot = (nu.x / nl) * ox + (nu.y / nl) * oy;
+          if (dot > bestDot) { bestDot = dot; best = [nq, nr]; }
+        }
+      }
+      if (best) {
+        board.delete(KEY(m.q, m.r));
+        m.q = best[0]; m.r = best[1];
+        const tp = hexToPx(m.q, m.r);
+        m.tx = tp.x; m.ty = tp.y; m.scale = 1.15; m.flash = 0.55;
+        board.set(KEY(m.q, m.r), m);
+        pushed++;
+      }
+    }
+    return pushed;
+  }
+
+  async function afterActionResolved() {
+    if (!tray[0] && !tray[1] && !tray[2]) {
+      await advanceWaveInward();
+      if (gameOver) return;
+      dealThree(true);
+    }
+    resolving = false;
+    updateDanger();
+    updateHUD();
+    if (!gameOver && !hasAnyValidMove()) {
+      triggerGameOver('蜂窝已无空槽可填！');
+    }
+  }
+
+  async function advanceWaveInward() {
+    wave++;
+    sweepFlash = 1.0;
+    SFX.sonar();
+    spawnBanner(`第 ${wave} 波 · 雷群逼近!`, '四周水雷向心推进 1 格', 'radar');
+    await wait(180);
+    if (gameOver) return;
+
+    // 1. 第 1 环水雷直接冲入中央核心 -> Game Over!
+    const breachers = [];
+    for (const [q, r] of RING_HEXES[1]) {
+      const m = board.get(KEY(q, r));
+      if (m) breachers.push(m);
+    }
+    if (breachers.length) {
+      for (const m of breachers) {
+        m.tx = boardCX; m.ty = boardCY; m.swelling = true; m.flash = 1;
+      }
+      shakeAmp = 10;
+      SFX.gameOver();
+      waves.push({ x: boardCX, y: boardCY, r: 10, maxR: boardR * 1.15, amp: 1.0, col: '#ff3b57' });
+      emitBurst(boardCX, boardCY, 0, true);
+      await wait(320);
+      triggerGameOver('核心反应堆遭第 1 环水雷突破！');
+      return;
+    }
+
+    // 2. 第 2/3/4 环水雷整体沿径向推进 1 环
+    const ordered = [];
+    for (const d of [2, 3, 4]) {
+      for (const [q, r] of RING_HEXES[d]) {
+        const m = board.get(KEY(q, r));
+        if (m) ordered.push(m);
+      }
+    }
+    let enteredR1 = false;
+    for (const m of ordered) {
+      if (board.get(KEY(m.q, m.r)) !== m) continue;
+      const curD = hexDist(m.q, m.r);
+      const cu = hexUnit(m.q, m.r), clen = Math.hypot(cu.x, cu.y) || 1;
+      const toX = -cu.x / clen, toY = -cu.y / clen;
+      let best = null, bestDot = -2;
+      for (const [dq, dr] of DIRS) {
+        const nq = m.q + dq, nr = m.r + dr;
+        if (hexDist(nq, nr) === curD - 1 && !board.has(KEY(nq, nr))) {
+          const nu = hexUnit(nq, nr);
+          const sx = nu.x - cu.x, sy = nu.y - cu.y, sl = Math.hypot(sx, sy) || 1;
+          const dot = (sx / sl) * toX + (sy / sl) * toY;
+          if (dot > bestDot) { bestDot = dot; best = [nq, nr]; }
+        }
+      }
+      if (best) {
+        board.delete(KEY(m.q, m.r));
+        m.q = best[0]; m.r = best[1];
+        const tp = hexToPx(m.q, m.r);
+        m.tx = tp.x; m.ty = tp.y; m.scale = 1.12;
+        board.set(KEY(m.q, m.r), m);
+        if (curD - 1 === 1) enteredR1 = true;
+      }
+    }
+
+    // 3. 最外环涌入带缺口的新一批水雷
+    const emptyOuter = RING_HEXES[R_HEX].filter(([q, r]) => !board.has(KEY(q, r)));
+    const want = Math.min(9, 5 + ((wave / 2) | 0));
+    const spawnN = Math.min(want, Math.max(0, emptyOuter.length - 4));
+    if (spawnN > 0 && emptyOuter.length) {
+      const startK = (Math.random() * emptyOuter.length) | 0;
+      let spawned = 0, step = 0;
+      while (spawned < spawnN && step < emptyOuter.length * 2) {
+        const [q, r] = emptyOuter[(startK + step) % emptyOuter.length];
+        if (!board.has(KEY(q, r))) {
+          const col = (Math.random() * 4) | 0;
+          const tp = hexToPx(q, r);
+          const fromPos = { x: boardCX + (tp.x - boardCX) * 1.24, y: boardCY + (tp.y - boardCY) * 1.24 };
+          const m = spawnMine(q, r, col, false, fromPos);
+          if (getColorCluster(q, r, col).length >= CHAIN_MIN) m.col = (col + 1) % 4;
+          spawned++;
+        }
+        step += (spawned % 2 !== 0) ? 1 : 2;
+      }
+    }
+    if (enteredR1) SFX.warn();
+    await wait(240);
+  }
+
+  function updateDanger() {
+    let cnt = 0;
+    for (const [q, r] of RING_HEXES[1]) {
+      const m = board.get(KEY(q, r));
+      if (m && !m.popping) cnt++;
+    }
+    dangerLevel = cnt > 0 ? 1 : 0;
+  }
+
+  function triggerGameOver(reason) {
+    gameOver = true; resolving = false;
+    elOvReason.textContent = reason;
+    elOvScore.textContent = String(score);
+    elOvWave.textContent = `第 ${wave} 波`;
+    elOvBest.textContent = String(bestScore);
+    elModal.classList.add('show');
+  }
+
+  // ============================================================
+  // 每帧更新与渲染
+  // ============================================================
+  function computeSnapPreview() {
+    drag.snapValid = false;
+    drag.snapAnchor = null;
+    drag.snapCells = [];
+    drag.previewClear.clear();
+    drag.previewRings = [];
+    drag.previewEmp.clear();
+    if (!drag.active || !tray[drag.trayIdx]) return;
+
+    const piece = tray[drag.trayIdx];
+    const c = pieceCentroid(piece, hexSize);
+    const ax = drag.x - c.x, ay = drag.y - c.y;
+    const [bq, br] = pxToHex(ax, ay);
+    const cands = [[bq, br], ...DIRS.map(([dq, dr]) => [bq + dq, br + dr])];
+    let best = null, bestD = hexSize * 1.42;
+    for (const [cq, cr] of cands) {
+      if (!canPlaceAt(piece, cq, cr)) continue;
+      const p = hexToPx(cq, cr);
+      const d = Math.hypot(p.x - ax, p.y - ay);
+      if (d < bestD) { bestD = d; best = [cq, cr]; }
+    }
+    if (!best) { drag.lastSnapKey = ''; return; }
+
+    drag.snapValid = true;
+    drag.snapAnchor = best;
+    const sk = KEY(best[0], best[1]);
+    if (sk !== drag.lastSnapKey) { drag.lastSnapKey = sk; SFX.snap(); }
+
+    const virt = new Map();
+    for (const n of piece.nodes) {
+      const q = best[0] + n.q, r = best[1] + n.r;
+      drag.snapCells.push([q, r, piece.prism ? -1 : n.col]);
+      virt.set(KEY(q, r), piece.prism ? -1 : n.col);
+    }
+
+    drag.previewRings = findFullRings(virt);
+    for (const d of drag.previewRings) {
+      for (const [q, r] of RING_HEXES[d]) drag.previewClear.add(KEY(q, r));
+    }
+
+    for (const [q, r, vcol] of drag.snapCells) {
+      const cols = vcol < 0 ? [0, 1, 2, 3] : [vcol];
+      for (const col of cols) {
+        const cl = getColorCluster(q, r, col, virt);
+        if (cl.length >= CHAIN_MIN) {
+          for (const it of cl) {
+            const ik = KEY(it.q, it.r);
+            drag.previewClear.add(ik);
+            for (const [dq, dr] of DIRS) {
+              const nk = KEY(it.q + dq, it.r + dr), nb = board.get(nk);
+              if (nb && !drag.previewClear.has(nk) && nb.col !== col) drag.previewEmp.add(nk);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function step(dt) {
+    elapsed += dt;
+    sweepAngle = (sweepAngle + dt * 0.85) % (Math.PI * 2);
+    sweepFlash = Math.max(0, sweepFlash - dt * 1.9);
+    rimGlow *= Math.pow(0.10, dt);
+    updateDanger();
+
+    if (displayScore < score) {
+      const diff = score - displayScore;
+      displayScore = diff < 2 ? score : displayScore + Math.max(1, diff * Math.min(1, dt * 14));
+    }
+    elScore.textContent = String(Math.round(displayScore));
+    if (scorePop > 0.01) {
+      scorePop *= Math.pow(0.01, dt);
+      elScore.style.transform = `scale(${(1 + scorePop * 0.24).toFixed(3)})`;
+      elScore.style.color = scorePop > 0.25 ? '#ffe066' : '#eef9ff';
+    } else {
+      elScore.style.transform = 'scale(1)';
+      elScore.style.color = '#eef9ff';
+    }
+
+    // 场上水雷弹簧
+    for (const m of board.values()) {
+      const tsc = m.swelling ? 1.28 : (m.armed ? 1.46 : 1.0);
+      const sf = (tsc - m.scale) * 210 - m.scaleV * 14.5;
+      m.scaleV += sf * dt; m.scale += m.scaleV * dt;
+      if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 3.4);
+      const f = 1 - Math.exp(-18 * dt);
+      m.x += (m.tx - m.x) * f; m.y += (m.ty - m.y) * f;
+    }
+
+    for (let i = 0; i < 3; i++) {
+      if (trayAnim[i] < 1) trayAnim[i] = Math.min(1, trayAnim[i] + dt * 2.2);
+      if (tray[i]) tray[i].visRot *= Math.exp(-20 * dt);
+    }
+
+    // 拖拽 Morph + 倍角果冻拉伸
+    if (drag.active && tray[drag.trayIdx]) {
+      const live = computeLiftedPos(drag.curX, drag.curY);
+      if (drag.morphActive) {
+        drag.morphT += dt;
+        const fa = 1 - Math.exp(-FEEL.morphFollowSpeed * dt);
+        drag.morphSmoothX += (live.x - drag.morphSmoothX) * fa;
+        drag.morphSmoothY += (live.y - drag.morphSmoothY) * fa;
+        const t = Math.min(1, drag.morphT / FEEL.pickupMorphDur);
+        const lb = smoothstep(FEEL.morphLiveBlendStart, 1, t);
+        const bx = drag.morphSmoothX + (live.x - drag.morphSmoothX) * lb;
+        const by = drag.morphSmoothY + (live.y - drag.morphSmoothY) * lb;
+        const e = 1 - Math.pow(1 - t, 4);
+        drag.x = drag.morphStartX + (bx - drag.morphStartX) * e;
+        drag.y = drag.morphStartY + (by - drag.morphStartY) * e;
+        if (t >= 1) drag.morphActive = false;
+      } else {
+        drag.x = live.x; drag.y = live.y;
+      }
+
+      let tStretch = 0, tDblX = drag.jDblX, tDblY = drag.jDblY;
+      if (drag.jHasLast) {
+        const dx = drag.x - drag.jLastX, dy = drag.y - drag.jLastY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.01) {
+          const d = Math.sqrt(d2), spd = d / Math.max(dt, 0.004);
+          tStretch = FEEL.jellyMaxStretch * Math.min(1, spd / FEEL.jellyFullSpeed);
+          const nx = dx / d, ny = dy / d;
+          tDblX = nx * nx - ny * ny; tDblY = 2 * nx * ny;
+        }
+      }
+      drag.jLastX = drag.x; drag.jLastY = drag.y; drag.jHasLast = true;
+      const jf = 1 - Math.exp(-FEEL.jellyDirResp * dt);
+      drag.jDblX += (tDblX - drag.jDblX) * jf;
+      drag.jDblY += (tDblY - drag.jDblY) * jf;
+      const coh = Math.min(1, Math.hypot(drag.jDblX, drag.jDblY));
+      const acc = (tStretch - drag.jVal) * FEEL.jellyK - drag.jVel * FEEL.jellyDamp;
+      drag.jVel += acc * dt;
+      drag.jVal = Math.max(-FEEL.jellyMaxStretch * 0.3, Math.min(FEEL.jellyMaxStretch * 1.1, drag.jVal + drag.jVel * dt));
+      drag.jStretch = drag.jVal * coh;
+      if (coh > 0.001) {
+        const ang = 0.5 * Math.atan2(drag.jDblY, drag.jDblX);
+        drag.jDirX = Math.cos(ang); drag.jDirY = Math.sin(ang);
+      }
+    }
+
+    // 取消飞回
+    if (cancelFlight) {
+      cancelFlight.t += dt;
+      if (cancelFlight.phase === 'fly' && cancelFlight.t >= cancelFlight.dur) {
+        cancelFlight.phase = 'settle'; cancelFlight.t = 0;
+      } else if (cancelFlight.phase === 'settle' && cancelFlight.t >= FEEL.cancelSettleDur) {
+        cancelFlight = null;
+      }
+    }
+
+    // 砸落卡槽
+    if (dropping) {
+      dropping.t += dt;
+      if (dropping.t >= FEEL.dropAntSec + FEEL.dropFallSec) {
+        const dRef = dropping; dropping = null;
+        lockDroppingPiece(dRef.piece, dRef.aq, dRef.ar);
+      }
+    }
+
+    computeSnapPreview();
+
+    for (const [k, v] of hexFlashes.entries()) {
+      if (v - dt * 2.8 <= 0) hexFlashes.delete(k); else hexFlashes.set(k, v - dt * 2.8);
+    }
+    waves = waves.filter(w => { w.r += dt * (w.maxR * 2.8); w.amp *= Math.pow(0.04, dt); return w.amp > 0.02; });
+    empOrbs = empOrbs.filter(o => { o.t += dt; return o.t < o.dur; });
+    scoreOrbs = scoreOrbs.filter(o => {
+      o.t += dt;
+      if (o.t >= o.dur) { scorePop = Math.min(1, scorePop + 0.22); SFX.tick(); return false; }
+      return true;
+    });
+    particles = particles.filter(p => {
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= Math.pow(0.06, dt); p.vy *= Math.pow(0.06, dt);
+      p.rot += p.rv * dt;
+      return p.life > 0;
+    });
+    floats = floats.filter(f => { f.life -= dt; f.y += f.vy * dt; f.vy *= Math.pow(0.18, dt); return f.life > 0; });
+    banners = banners.filter(b => { b.t += dt; return b.t < b.dur; });
+    shakeAmp = shakeAmp > 0.15 ? shakeAmp * Math.pow(0.014, dt) : 0;
+  }
+
+  function hexPath(cx, cy, rad) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 6 + i * Math.PI / 3;
+      const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function drawStretchedSprite(img, x, y, sz, stretch, dirX, dirY, flash = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (Math.abs(stretch) > 0.002) {
+      const ang = Math.atan2(dirY, dirX);
+      ctx.rotate(ang);
+      ctx.scale(1 + stretch, Math.max(0.55, 1 - stretch * FEEL.jellySquash));
+      ctx.rotate(-ang);
+    }
+    ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+    if (flash > 0.02) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.75, flash * 0.65);
+      ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeAmp > 0.15) {
+      ctx.translate((Math.random() - 0.5) * shakeAmp * 2, (Math.random() - 0.5) * shakeAmp * 2);
+    }
+
+    // 1. 深海声呐背景
+    const bg = ctx.createRadialGradient(boardCX, boardCY, 10, boardCX, boardCY, Math.max(W, H) * 0.72);
+    bg.addColorStop(0, '#122e3d');
+    bg.addColorStop(0.42, '#0b1e2c');
+    bg.addColorStop(1, '#061019');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 声呐旋转扫描光束
+    ctx.save();
+    ctx.beginPath(); ctx.arc(boardCX, boardCY, boardR * 1.03, 0, Math.PI * 2); ctx.clip();
+    const sg = ctx.createConicGradient(sweepAngle, boardCX, boardCY);
+    sg.addColorStop(0, 'rgba(40, 210, 230, 0)');
+    sg.addColorStop(0.82, 'rgba(40, 210, 230, 0)');
+    sg.addColorStop(1, `rgba(56, 224, 245, ${0.14 + sweepFlash * 0.28})`);
+    ctx.fillStyle = sg;
+    ctx.fillRect(boardCX - boardR * 1.1, boardCY - boardR * 1.1, boardR * 2.2, boardR * 2.2);
+
+    // 波次推进雷达脉冲环
+    if (sweepFlash > 0.01) {
+      ctx.strokeStyle = `rgba(96, 236, 255, ${sweepFlash * 0.65})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(boardCX, boardCY, (1 - sweepFlash) * boardR * 1.12, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 危机红晕
+    if (dangerLevel > 0.5) {
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 8.5);
+      const dg = ctx.createRadialGradient(boardCX, boardCY, hexSize * 0.6, boardCX, boardCY, hexSize * 3.4);
+      dg.addColorStop(0, `rgba(255, 48, 76, ${0.28 + 0.2 * pulse})`);
+      dg.addColorStop(1, 'rgba(255, 48, 76, 0)');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(boardCX, boardCY, hexSize * 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2. 战术外环
+    ctx.strokeStyle = rimGlow > 0.03 ? rimColor : 'rgba(56, 184, 210, 0.28)';
+    ctx.lineWidth = rimGlow > 0.03 ? 3 + rimGlow * 3 : 2;
+    ctx.beginPath(); ctx.arc(boardCX, boardCY, boardR * 1.03, 0, Math.PI * 2); ctx.stroke();
+
+    // 3. 60 个可填空六边形凹槽
+    const slotR = hexSize * 0.915;
+    for (const [q, r] of ALL_HEXES) {
+      const d = hexDist(q, r), k = KEY(q, r), p = hexToPx(q, r);
+      const isPrev = drag.snapValid && drag.previewClear.has(k);
+      const fl = hexFlashes.get(k) || 0;
+      hexPath(p.x, p.y, slotR);
+      if (isPrev) {
+        const pg = 0.5 + 0.5 * Math.sin(elapsed * 14);
+        ctx.fillStyle = `rgba(255, 206, 72, ${0.26 + 0.16 * pg})`;
+        ctx.strokeStyle = '#ffe680';
+        ctx.lineWidth = 2.3;
+      } else if (fl > 0) {
+        ctx.fillStyle = `rgba(140, 244, 255, ${0.15 + fl * 0.45})`;
+        ctx.strokeStyle = `rgba(210, 252, 255, ${0.4 + fl * 0.55})`;
+        ctx.lineWidth = 2;
+      } else if (d === 1) {
+        const wp = 0.5 + 0.5 * Math.sin(elapsed * 9);
+        ctx.fillStyle = dangerLevel > 0.5 ? `rgba(82, 18, 30, ${0.64 + 0.22 * wp})` : 'rgba(46, 26, 36, 0.56)';
+        ctx.strokeStyle = dangerLevel > 0.5 ? 'rgba(255, 86, 108, 0.85)' : 'rgba(235, 108, 118, 0.36)';
+        ctx.lineWidth = 1.5;
+      } else {
+        const shades = ['', '', 'rgba(15, 42, 60, 0.72)', 'rgba(11, 32, 49, 0.66)', 'rgba(9, 25, 40, 0.64)'];
+        ctx.fillStyle = shades[d];
+        ctx.strokeStyle = d === 2 ? 'rgba(66, 194, 224, 0.30)' : 'rgba(54, 158, 188, 0.22)';
+        ctx.lineWidth = 1.3;
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 4. 正中央核心反应堆 (0,0)
+    const cp = 0.5 + 0.5 * Math.sin(elapsed * (dangerLevel > 0.5 ? 10 : 3.2));
+    hexPath(boardCX, boardCY, hexSize * 0.95);
+    ctx.fillStyle = dangerLevel > 0.5 ? 'rgba(115, 20, 36, 0.95)' : 'rgba(18, 60, 82, 0.96)';
+    ctx.fill();
+    ctx.strokeStyle = dangerLevel > 0.5 ? '#ff5870' : '#52ebff';
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
+    ctx.fillStyle = dangerLevel > 0.5 ? `rgba(255, 92, 114, ${0.28 + 0.14 * cp})` : `rgba(104, 244, 255, ${0.24 + 0.12 * cp})`;
+    ctx.beginPath(); ctx.arc(boardCX, boardCY, hexSize * (0.44 + 0.07 * cp), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = dangerLevel > 0.5 ? '#ff5c72' : '#7cf6ff';
+    ctx.beginPath(); ctx.arc(boardCX, boardCY, hexSize * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff9e8';
+    ctx.beginPath(); ctx.arc(boardCX, boardCY, hexSize * 0.12, 0, Math.PI * 2); ctx.fill();
+
+    // 5. 同色相邻引信电弧
+    for (const [k, m] of board.entries()) {
+      if (m.popping) continue;
+      for (let di = 0; di < 3; di++) {
+        const nb = board.get(KEY(m.q + DIRS[di][0], m.r + DIRS[di][1]));
+        if (!nb || nb.popping) continue;
+        if (m.col === nb.col || m.col < 0 || nb.col < 0) {
+          const sc = m.col >= 0 ? m.col : (nb.col >= 0 ? nb.col : 1);
+          const glow = drag.snapValid && drag.previewClear.has(k) && drag.previewClear.has(KEY(nb.q, nb.r));
+          ctx.strokeStyle = glow ? '#ffe67a' : MINES[sc % 4].glow + '70';
+          ctx.lineWidth = glow ? 4.2 : 2.4;
+          ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(nb.x, nb.y); ctx.stroke();
+        }
+      }
+    }
+
+    // 6. 第 1 环威胁激光预警线
+    for (const [q, r] of RING_HEXES[1]) {
+      const m = board.get(KEY(q, r));
+      if (m && !m.popping) {
+        const a = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 12));
+        ctx.strokeStyle = `rgba(255, 72, 92, ${a})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(boardCX, boardCY); ctx.stroke();
+      }
+    }
+
+    // 7. 场上所有水雷
+    for (const [k, m] of board.entries()) {
+      const hl = drag.snapValid && drag.previewClear.has(k);
+      const isR1 = hexDist(m.q, m.r) === 1 && !m.popping;
+      const pulse = hl ? (1 + 0.08 * Math.sin(elapsed * 14)) : (isR1 ? (1 + 0.06 * Math.sin(elapsed * 11)) : 1);
+      const jx = m.swelling ? (Math.random() - 0.5) * 4 : 0;
+      const jy = m.swelling ? (Math.random() - 0.5) * 4 : 0;
+      const sz = hexSize * 1.98 * m.scale * pulse;
+      const fl = Math.max(m.flash, hl ? 0.35 : (isR1 ? 0.16 * (0.5 + 0.5 * Math.sin(elapsed * 11)) : 0));
+      drawStretchedSprite(getSprite(m.col, m.armed), m.x + jx, m.y + jy, sz, 0, 1, 0, fl);
+    }
+
+    // 8. 磁吸填空预览（Block Blast 咔哒吸附感！）
+    if (drag.active && drag.snapValid && tray[drag.trayIdx]) {
+      for (const [q, r, col] of drag.snapCells) {
+        const p = hexToPx(q, r);
+        const hc = col < 0 ? '#ffe67a' : MINES[col % 4].glow;
+        hexPath(p.x, p.y, hexSize * 0.90);
+        ctx.fillStyle = hc + '3a';
+        ctx.strokeStyle = hc;
+        ctx.lineWidth = 2.6;
+        ctx.fill(); ctx.stroke();
+        ctx.save(); ctx.globalAlpha = 0.55;
+        const sz = hexSize * 1.88;
+        ctx.drawImage(getSprite(col, false), p.x - sz / 2, p.y - sz / 2, sz, sz);
+        ctx.restore();
+      }
+      for (const ek of drag.previewEmp) {
+        const m = board.get(ek);
+        if (!m) continue;
+        ctx.strokeStyle = 'rgba(225, 250, 255, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(m.x, m.y, hexSize * 0.85, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (drag.previewClear.size > 0) {
+        const txt = drag.previewRings.length ? '💥 满环爆破!' : `⚡ ${drag.previewClear.size}雷连爆!`;
+        const px = drag.x, py = drag.y - hexSize * 2.4;
+        ctx.fillStyle = 'rgba(8, 22, 36, 0.92)';
+        ctx.strokeStyle = '#ffe272'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(px - 66, py - 15, 132, 30, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe272'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, px, py + 1);
+      }
+    }
+
+    // 9. 冲击波、EMP 电球、流光粒、爆炸碎片
+    for (const w of waves) {
+      ctx.strokeStyle = w.col; ctx.globalAlpha = w.amp;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    for (const o of empOrbs) {
+      const p = Math.min(1, o.t / o.dur), e = 1 - (1 - p) * (1 - p);
+      const x = o.fx + (o.tx - o.fx) * e, y = o.fy + (o.ty - o.fy) * e - Math.sin(p * Math.PI) * 18;
+      const meta = MINES[o.col % 4];
+      ctx.fillStyle = meta.main + '70';
+      ctx.beginPath(); ctx.arc(x, y, 9 * (1 - p * 0.25), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = meta.hi;
+      ctx.beginPath(); ctx.arc(x, y, 5 * (1 - p * 0.25), 0, Math.PI * 2); ctx.fill();
+    }
+    for (const o of scoreOrbs) {
+      if (o.t < 0) continue;
+      const p = Math.min(1, o.t / o.dur), u = 1 - p;
+      const x = u * u * o.x0 + 2 * u * p * o.ctrlX + p * p * o.tx;
+      const y = u * u * o.y0 + 2 * u * p * o.ctrlY + p * p * o.ty;
+      ctx.fillStyle = o.col + '77';
+      ctx.beginPath(); ctx.arc(x, y, 7 * (1 - p * 0.35), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff9db';
+      ctx.beginPath(); ctx.arc(x, y, 4 * (1 - p * 0.35), 0, Math.PI * 2); ctx.fill();
+    }
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col;
+      ctx.fillRect(-p.r, -p.r * 0.55, p.r * 2, p.r * 1.1);
+      ctx.restore();
+    }
+
+    // 10. 底部 3 个托盘槽
+    for (let i = 0; i < 3; i++) {
+      const slot = traySlotCenter(i);
+      hexPath(slot.x, slot.y, Math.min(54, W * 0.125));
+      ctx.fillStyle = 'rgba(12, 32, 48, 0.82)';
+      ctx.strokeStyle = 'rgba(66, 190, 220, 0.32)';
+      ctx.lineWidth = 1.8;
+      ctx.fill(); ctx.stroke();
+
+      const piece = tray[i];
+      if (!piece || (drag.active && drag.trayIdx === i) || (cancelFlight && cancelFlight.trayIdx === i)) continue;
+      const at = Math.max(0, Math.min(1, trayAnim[i]));
+      const pop = at < 1 ? springEase(at * 0.45) : 1;
+      if (pop <= 0.02) continue;
+      const sc = 0.66 * pop, yOff = (1 - at) * 28;
+      drawPieceAt(piece, slot.x, slot.y + yOff, sc, 0, 1, 0, Math.min(1, at / 0.15));
+      if (piece.nodes.length > 1) {
+        ctx.fillStyle = 'rgba(165, 228, 255, 0.62)';
+        ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('↻', slot.x + 28, slot.y - 26);
+      }
+    }
+
+    // 11. 拖拽中 / 取消飞回 / 砸落中 的水雷组
+    if (drag.active && tray[drag.trayIdx]) {
+      let sc = 1;
+      if (drag.morphActive) {
+        const mt = Math.min(1, drag.morphT / FEEL.pickupMorphDur);
+        sc = FEEL.pickupStartScale + (1 - FEEL.pickupStartScale) * (1 - Math.pow(1 - mt, 4));
+      }
+      drawPieceAt(tray[drag.trayIdx], drag.x, drag.y, sc, drag.jStretch, drag.jDirX, drag.jDirY, 1, true);
+    }
+    if (cancelFlight) {
+      const cf = cancelFlight;
+      if (cf.phase === 'fly') {
+        const t = Math.min(1, cf.t / cf.dur), e = Math.pow(t, FEEL.cancelReturnExp);
+        const cx = cf.sx + (cf.hx - cf.sx) * e, cy = cf.sy + (cf.hy - cf.sy) * e;
+        const dx = cf.hx - cx, dy = cf.hy - cy, dl = Math.hypot(dx, dy) || 1;
+        const sc = 1 - 0.30 * e;
+        drawPieceAt(cf.piece, cx, cy, sc, FEEL.cancelFluidStretch * Math.sin(t * Math.PI), dx / dl, dy / dl, 1);
+      } else {
+        const t = Math.min(1, cf.t / FEEL.cancelSettleDur);
+        const sc = 0.70 + (0.66 - 0.70) * springEase(t * 0.42);
+        drawPieceAt(cf.piece, cf.hx, cf.hy, sc, 0, 1, 0, 1);
+      }
+    }
+    if (dropping) {
+      const dr = dropping;
+      let sc = 1, cx = dr.sx, cy = dr.sy;
+      if (dr.t < FEEL.dropAntSec) {
+        const u = Math.min(1, dr.t / FEEL.dropAntSec);
+        sc = 1 + (FEEL.dropAntScale - 1) * u;
+        cx = dr.sx + (dr.tx - dr.sx) * u * 0.35;
+        cy = dr.sy + (dr.ty - dr.sy) * u * 0.35 - 6 * u;
+      } else {
+        const u = Math.min(1, (dr.t - FEEL.dropAntSec) / FEEL.dropFallSec);
+        const e = Math.pow(u, FEEL.dropFallExp);
+        sc = FEEL.dropAntScale + (0.96 - FEEL.dropAntScale) * e;
+        const f = 0.35 + 0.65 * e;
+        cx = dr.sx + (dr.tx - dr.sx) * f; cy = dr.sy + (dr.ty - dr.sy) * f;
+      }
+      drawPieceAt(dr.piece, cx, cy, sc, 0, 1, 0, 1);
+    }
+
+    // 12. 飘字 & 弹簧横幅
+    for (const fl of floats) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fl.life / (fl.max * 0.55));
+      ctx.font = `900 ${fl.size}px sans-serif`; ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(4, 14, 24, 0.85)'; ctx.lineWidth = 5;
+      ctx.strokeText(fl.text, fl.x, fl.y);
+      ctx.fillStyle = fl.col; ctx.fillText(fl.text, fl.x, fl.y);
+      ctx.restore();
+    }
+    for (const bn of banners) {
+      const p = bn.t / bn.dur;
+      const sc = springEase(bn.t);
+      const fade = p < 0.70 ? 1 : (1 - (p - 0.70) / 0.30);
+      const y = boardCY - boardR * 0.16 - p * 34;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.translate(boardCX, y); ctx.scale(Math.max(0.1, sc), Math.max(0.1, sc));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 32px sans-serif';
+      ctx.strokeStyle = 'rgba(4, 12, 22, 0.92)'; ctx.lineWidth = 8;
+      ctx.strokeText(bn.text, 0, 0);
+      ctx.fillStyle = bn.style === 'crimson' ? '#ff6982' : (bn.style === 'gold' ? '#ffe066' : '#7cf6ff');
+      ctx.fillText(bn.text, 0, 0);
+      if (bn.sub) {
+        ctx.font = '700 14px sans-serif'; ctx.lineWidth = 4;
+        ctx.strokeText(bn.sub, 0, 26);
+        ctx.fillStyle = '#e6f9ff'; ctx.fillText(bn.sub, 0, 26);
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPieceAt(piece, cx, cy, sc, stretch, dirX, dirY, alpha = 1, shadow = false) {
+    const cent = pieceCentroid(piece, hexSize * sc);
+    const cosR = Math.cos(piece.visRot), sinR = Math.sin(piece.visRot);
+    const pts = piece.nodes.map(n => {
+      const u = hexUnit(n.q, n.r);
+      const rx = u.x * hexSize * sc - cent.x, ry = u.y * hexSize * sc - cent.y;
+      return {
+        x: cx + rx * cosR - ry * sinR,
+        y: cy + rx * sinR + ry * cosR,
+        col: piece.prism ? -1 : n.col,
+      };
+    });
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (shadow) {
+      ctx.fillStyle = 'rgba(0, 4, 10, 0.34)';
+      for (const p of pts) {
+        ctx.beginPath(); ctx.arc(p.x + 5, p.y + 14, hexSize * sc * 0.72, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (pts.length > 1) {
+      ctx.strokeStyle = 'rgba(105, 196, 226, 0.74)';
+      ctx.lineWidth = 4.6 * sc; ctx.lineCap = 'round';
+      for (let i = 1; i < pts.length; i++) {
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+      }
+    }
+    const sz = hexSize * 1.98 * sc;
+    for (const p of pts) drawStretchedSprite(getSprite(p.col, false), p.x, p.y, sz, stretch, dirX, dirY);
+    ctx.restore();
+  }
+
+  resize();
+  startNewGame();
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.033, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    step(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
