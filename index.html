@@ -639,12 +639,12 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
   // ============================================================
-  // 游戏核心状态 & 高级 VFX 池
+  // 游戏核心状态 & 高能打击感 VFX 池（无廉价大红圈！）
   // ============================================================
   const board = new Map();
   let tray = [null, null, null];
   let trayAnim = [1, 1, 1];
-  let waves = [], hexRipples = [], blastFlashes = [], bubbles = [];
+  let hexRipples = [], blastFlashes = [], starRays = [], hexBurns = [], bubbles = [];
   let empOrbs = [], scoreOrbs = [], particles = [], trails = [], floats = [], banners = [];
   let ambientDots = [];
   const hexFlashes = new Map();
@@ -652,8 +652,8 @@
   let score = 0, displayScore = 0, bestScore = Number(localStorage.getItem('hex_mine_best') || 0);
   let scorePop = 0, wave = 1, streak = 0, activeChain = 0, earnPrism = false;
   let resolving = false, gameOver = false, dangerLevel = 0;
-  let sweepAngle = 0, sweepFlash = 0, rimGlow = 0, rimColor = '#ffba26', screenFlash = 0, screenFlashCol = '#ffe27a';
-  let shakeAmp = 0, elapsed = 0;
+  let sweepAngle = 0, sweepFlash = 0, screenFlash = 0, screenFlashCol = '#ffe27a';
+  let shakeAmp = 0, kickX = 0, kickY = 0, zoomPunch = 0, hitstopTimer = 0, elapsed = 0;
 
   let dropping = null, cancelFlight = null;
   let drag = {
@@ -688,13 +688,29 @@
       x: fromPos ? fromPos.x : p.x,
       y: fromPos ? fromPos.y : p.y,
       tx: p.x, ty: p.y,
-      scale: instant ? 1 : 0.72,
-      scaleV: instant ? 0 : 7.2,
-      flash: instant ? 0 : 0.85,
-      swelling: false, armed: false, popping: false,
+      ox: 0, oy: 0, ovx: 0, ovy: 0, // 物理受击后坐力弹簧偏移！
+      scale: instant ? 1 : 0.70,
+      scaleV: instant ? 0 : 8.5,
+      flash: instant ? 0 : 0.90,
+      crushing: false, swelling: false, armed: false, popping: false,
     };
     board.set(KEY(q, r), m);
     return m;
+  }
+
+  // 真实径向物理震荡：爆炸或重砸落槽时，周围幸存水雷立刻受冲击后退再弹性归位！
+  function impulseNeighbors(cx, cy, radius, strength) {
+    for (const m of board.values()) {
+      if (m.popping) continue;
+      const dx = m.tx - cx, dy = m.ty - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > 1 && d < radius) {
+        const k = Math.pow(1 - d / radius, 1.35);
+        m.ovx += (dx / d) * strength * k;
+        m.ovy += (dy / d) * strength * k;
+        m.scaleV += 2.2 * k;
+      }
+    }
   }
 
   function getColorCluster(sq, sr, targetCol, virtual = null) {
@@ -900,13 +916,13 @@
 
   function startNewGame() {
     board.clear();
-    waves = []; hexRipples = []; blastFlashes = []; bubbles = [];
+    hexRipples = []; blastFlashes = []; starRays = []; hexBurns = []; bubbles = [];
     empOrbs = []; scoreOrbs = []; particles = []; trails = []; floats = []; banners = [];
     hexFlashes.clear();
     dropping = null; cancelFlight = null; drag.active = false;
     score = 0; displayScore = 0; scorePop = 0; wave = 1; streak = 0; activeChain = 0;
     earnPrism = false; resolving = false; gameOver = false; dangerLevel = 0;
-    sweepFlash = 0; rimGlow = 0; screenFlash = 0; shakeAmp = 0;
+    sweepFlash = 0; screenFlash = 0; shakeAmp = 0; kickX = 0; kickY = 0; zoomPunch = 0; hitstopTimer = 0;
     elModal.classList.remove('show');
     spawnRingSeeds(3, 6);
     spawnRingSeeds(4, 9);
@@ -929,38 +945,54 @@
     banners.push({ text, sub, style, t: 0, dur: 1.08 });
   }
 
-  function emitBurst(x, y, colIdx, mega) {
+  function emitBurst(x, y, colIdx, mega, isFinisher = false) {
     const meta = MINES[colIdx % 4];
-    // 1. 炽白核闪球
-    blastFlashes.push({ x, y, r: hexSize * (mega ? 1.5 : 1.08), life: 0.16, max: 0.16, col: meta.hi });
-    // 2. 六边形爆散残影框
-    hexRipples.push({ x, y, r: hexSize * 0.92, maxR: hexSize * (mega ? 2.5 : 1.8), life: 0.34, max: 0.34, col: meta.glow });
-    // 3. 拖尾火星碎片
-    const cnt = mega ? 22 : 14;
+    const power = isFinisher ? 1.42 : (mega ? 1.18 : 1.0);
+    // 1. 炽白高能核闪球（紧凑凌厉，绝无廉价大红圈）
+    blastFlashes.push({ x, y, r: hexSize * 1.18 * power, life: 0.14, max: 0.14, col: meta.hi });
+    // 2. 锐利爆裂光针射线（高速向四周刺穿的星芒，极强打击感！）
+    const rayCnt = isFinisher ? 12 : (mega ? 9 : 7);
+    const baseRot = Math.random() * Math.PI;
+    for (let i = 0; i < rayCnt; i++) {
+      const a = baseRot + (i / rayCnt) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      starRays.push({
+        x, y, a,
+        len: hexSize * (1.25 + Math.random() * 1.15) * power,
+        w: (isFinisher ? 4.4 : 3.2) * (0.7 + Math.random() * 0.5),
+        col: i % 2 === 0 ? '#fffce8' : meta.hi,
+        life: 0.15 + Math.random() * 0.06, max: 0.21,
+      });
+    }
+    // 3. 紧凑六边形爆槽扩光框（紧贴槽位大小，干净利落）
+    hexRipples.push({ x, y, r: hexSize * 0.88, maxR: hexSize * (isFinisher ? 1.75 : 1.38), life: 0.24, max: 0.24, col: meta.glow });
+    // 4. 槽位灼烧余温烙印（炸完留下滚烫余辉慢慢冷却！）
+    hexBurns.push({ x, y, life: 0.52, max: 0.52, col: meta.main });
+    // 5. 高速长尾火星 + 金属碎甲飞溅
+    const cnt = isFinisher ? 26 : (mega ? 18 : 14);
     for (let i = 0; i < cnt; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 110 + Math.random() * (mega ? 250 : 175);
+      const spd = (150 + Math.random() * 290) * power;
       particles.push({
         x, y, px: x, py: y,
         vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-        r: 2.6 + Math.random() * (mega ? 4.2 : 3.0),
-        col: i % 3 === 0 ? '#fffce6' : (i % 2 === 0 ? meta.hi : meta.main),
-        life: 0.38 + Math.random() * 0.32, max: 0.70,
-        spark: i % 2 === 0,
-        rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 12,
+        r: (2.6 + Math.random() * 3.8) * (isFinisher ? 1.15 : 1),
+        col: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? meta.hi : meta.main),
+        life: 0.28 + Math.random() * 0.28, max: 0.56,
+        spark: i < cnt * 0.65,
+        rot: Math.random() * 6.28, rv: (Math.random() - 0.5) * 16,
       });
     }
-    // 4. 水下空化气泡（深海爆破真实质感！）
-    const bCnt = mega ? 7 : 4;
+    // 6. 水下空化微气泡
+    const bCnt = isFinisher ? 7 : 4;
     for (let i = 0; i < bCnt; i++) {
       const a = Math.random() * Math.PI * 2;
-      const dist = Math.random() * hexSize * 0.8;
+      const dist = Math.random() * hexSize * 0.65;
       bubbles.push({
         x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist,
-        vx: Math.cos(a) * (18 + Math.random() * 30),
-        vy: -24 - Math.random() * 44,
-        r: 2.2 + Math.random() * 4.5,
-        life: 0.55 + Math.random() * 0.45, max: 1.0,
+        vx: Math.cos(a) * (20 + Math.random() * 32),
+        vy: -28 - Math.random() * 48,
+        r: 2.0 + Math.random() * 3.8,
+        life: 0.45 + Math.random() * 0.40, max: 0.85,
       });
     }
   }
@@ -1116,22 +1148,30 @@
       const q = aq + n.q, r = ar + n.r;
       const col = piece.prism ? -1 : n.col;
       const m = spawnMine(q, r, col, false);
-      m.scale = 1.18; m.scaleV = -4.2;
+      // 重砸卡槽回弹：1.24 -> 急压回弹，力量感极强！
+      m.scale = 1.24; m.scaleV = -7.5;
       hexFlashes.set(KEY(q, r), 1.0);
       const p = hexToPx(q, r);
       const rc = col < 0 ? '#ffe67a' : MINES[col % 4].glow;
-      hexRipples.push({ x: p.x, y: p.y, r: hexSize * 0.88, maxR: hexSize * 1.48, life: 0.28, max: 0.28, col: rc });
-      // 细微落锁火星
-      for (let i = 0; i < 4; i++) {
-        const a = Math.random() * Math.PI * 2, spd = 55 + Math.random() * 65;
-        particles.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 2.2, col: '#dffcff', life: 0.22, max: 0.22, spark: true, rot: 0, rv: 0 });
+      hexRipples.push({ x: p.x, y: p.y, r: hexSize * 0.88, maxR: hexSize * 1.42, life: 0.24, max: 0.24, col: rc });
+      // 从六边形 6 个角迸出的金属卡锁火星！
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 6 + i * Math.PI / 3;
+        const spd = 75 + Math.random() * 65;
+        particles.push({
+          x: p.x + Math.cos(a) * hexSize * 0.72, y: p.y + Math.sin(a) * hexSize * 0.72,
+          px: p.x + Math.cos(a) * hexSize * 0.72, py: p.y + Math.sin(a) * hexSize * 0.72,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          r: 2.4, col: '#e8feff', life: 0.20, max: 0.20, spark: true, rot: 0, rv: 0,
+        });
       }
+      // 严丝合缝塞进空槽时，微微挤震周围邻雷！
+      impulseNeighbors(p.x, p.y, hexSize * 2.6, 110);
       placed.push([q, r]);
     }
     SFX.lock();
-    shakeAmp = Math.max(shakeAmp, 2.0);
-    const ap = hexToPx(aq, ar);
-    waves.push({ x: ap.x, y: ap.y, r: 8, maxR: hexSize * 2.8, amp: 0.52, col: '#6befff' });
+    shakeAmp = Math.max(shakeAmp, 2.8);
+    kickY += 4.0;
 
     await wait(FEEL.postLockSettleSec * 1000);
     if (gameOver) return;
@@ -1222,31 +1262,46 @@
         }
       }
 
-      const swellAt = Math.max(0, popAt - 0.04);
+      const isFinisher = (seqIdx === ordered.length - 1);
+      // 阶段 1：引爆前 38ms 急速向内抽吸压缩蓄力（0.78×），瞬间拉开爆裂反差！
+      const crushAt = Math.max(0, popAt - 0.038);
       setTimeout(() => {
         if (board.get(KEY(entry.q, entry.r)) !== entry.m) return;
-        entry.m.swelling = true; entry.m.scale = 1.28; entry.m.scaleV = 4.6; entry.m.flash = 0.82;
-      }, swellAt * 1000);
+        entry.m.crushing = true; entry.m.swelling = false;
+        entry.m.scale = 0.78; entry.m.scaleV = -3.2; entry.m.flash = 0.92;
+      }, crushAt * 1000);
 
+      // 阶段 2：猛烈弹炸「空!」→ 1.62× 爆胀 + 邻雷物理震荡 + 定向镜头后坐 + 尾颗高潮顿帧推镜！
       setTimeout(() => {
         if (board.get(KEY(entry.q, entry.r)) !== entry.m) return;
         const mega = entry.isRing || ordered.length >= 8;
-        entry.m.swelling = false; entry.m.armed = true;
-        entry.m.scale = 1.48; entry.m.scaleV = 5.6; entry.m.flash = 1.0;
+        entry.m.crushing = false; entry.m.swelling = false; entry.m.armed = true;
+        entry.m.scale = isFinisher ? 1.68 : 1.56;
+        entry.m.scaleV = 8.5;
+        entry.m.flash = 1.0;
         SFX.pop(seqIdx, chain, streak);
-        const meta = MINES[blastCol % 4];
         hexFlashes.set(KEY(entry.q, entry.r), 1.0);
-        // 双层冲击波（外主环 + 内炽白快环）
-        waves.push({ x: p.x, y: p.y, r: 8, maxR: hexSize * (mega ? 4.8 : 3.2), amp: mega ? 0.92 : 0.68, col: meta.main, w: mega ? 4.2 : 3.2 });
-        waves.push({ x: p.x, y: p.y, r: 5, maxR: hexSize * (mega ? 3.2 : 2.1), amp: 0.72, col: '#fff9df', w: 2.0 });
-        shakeAmp = Math.max(shakeAmp, Math.min(8.5, 2.2 + chain * 1.2 + seqIdx * 0.18));
-        rimGlow = Math.max(rimGlow, Math.min(1.0, 0.50 + chain * 0.25));
-        rimColor = meta.main;
+
+        // 真实物理震荡：炸得旁边所有水雷齐齐向后一颤再弹回！
+        impulseNeighbors(p.x, p.y, hexSize * (isFinisher ? 4.4 : 3.4), isFinisher ? 260 : 175);
+
+        // 定向镜头后坐力 + 高潮微缩放推镜（无大红圈、纯硬核物理打击感！）
+        const kdx = boardCX - p.x, kdy = boardCY - p.y, klen = Math.hypot(kdx, kdy) || 1;
+        const kAmt = isFinisher ? 7.5 : (3.2 + seqIdx * 0.25);
+        kickX += (kdx / klen) * kAmt;
+        kickY += (kdy / klen) * kAmt;
+        shakeAmp = Math.max(shakeAmp, Math.min(9.5, (isFinisher ? 6.2 : 2.6) + chain * 1.2 + seqIdx * 0.16));
+        zoomPunch = Math.max(zoomPunch, isFinisher ? 0.028 : (0.008 + seqIdx * 0.0014));
+        if (isFinisher) {
+          hitstopTimer = 0.032; // 尾颗 32ms 爽脆顿帧，把整串加速「空空空」一锤定音！
+          screenFlash = Math.max(screenFlash, 0.36);
+          screenFlashCol = MINES[blastCol % 4].hi;
+        }
 
         setTimeout(() => {
-          emitBurst(p.x, p.y, blastCol, mega);
+          emitBurst(p.x, p.y, blastCol, mega, isFinisher);
           if (board.get(KEY(entry.q, entry.r)) === entry.m) board.delete(KEY(entry.q, entry.r));
-        }, FEEL.blastHold * 1000);
+        }, (isFinisher ? 0.068 : 0.056) * 1000);
       }, popAt * 1000);
     });
 
@@ -1381,15 +1436,19 @@
       for (const m of breachers) {
         m.tx = boardCX; m.ty = boardCY; m.swelling = true; m.flash = 1;
       }
-      shakeAmp = 11;
+      shakeAmp = 12;
+      zoomPunch = 0.04;
       screenFlash = 0.85; screenFlashCol = '#ff3858';
       SFX.gameOver();
-      waves.push({ x: boardCX, y: boardCY, r: 10, maxR: boardR * 1.25, amp: 1.0, col: '#ff3b57', w: 5 });
-      emitBurst(boardCX, boardCY, 0, true);
+      emitBurst(boardCX, boardCY, 0, true, true);
       await wait(320);
       triggerGameOver('核心反应堆遭第 1 环水雷突破！');
       return;
     }
+
+    // 沉重机械推进震感（由内环往外环紧逼！）
+    shakeAmp = Math.max(shakeAmp, 3.2);
+    kickY += 3.5;
 
     const ordered = [];
     for (const d of [2, 3, 4]) {
@@ -1525,11 +1584,18 @@
   }
 
   function step(dt) {
+    // 打击顿帧（只冻结运动几帧以拉满重击冲击感，不卡顿交互）
+    if (hitstopTimer > 0) {
+      hitstopTimer = Math.max(0, hitstopTimer - dt);
+      dt *= 0.15;
+    }
     elapsed += dt;
     sweepAngle = (sweepAngle + dt * 0.78) % (Math.PI * 2);
     sweepFlash = Math.max(0, sweepFlash - dt * 1.9);
-    rimGlow *= Math.pow(0.10, dt);
-    screenFlash = Math.max(0, screenFlash - dt * 2.8);
+    screenFlash = Math.max(0, screenFlash - dt * 3.0);
+    kickX *= Math.pow(0.0008, dt);
+    kickY *= Math.pow(0.0008, dt);
+    zoomPunch *= Math.pow(0.002, dt);
     updateDanger();
 
     for (const d of ambientDots) {
@@ -1552,12 +1618,17 @@
     }
 
     for (const m of board.values()) {
-      const tsc = m.swelling ? 1.28 : (m.armed ? 1.48 : 1.0);
-      const sf = (tsc - m.scale) * 210 - m.scaleV * 14.5;
+      const tsc = m.crushing ? 0.76 : (m.swelling ? 1.28 : (m.armed ? 1.56 : 1.0));
+      const sf = (tsc - m.scale) * 260 - m.scaleV * 15.5;
       m.scaleV += sf * dt; m.scale += m.scaleV * dt;
-      if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 3.4);
-      const f = 1 - Math.exp(-18 * dt);
+      if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 3.6);
+      const f = 1 - Math.exp(-20 * dt);
       m.x += (m.tx - m.x) * f; m.y += (m.ty - m.y) * f;
+      // 物理后坐力弹簧（受爆炸冲击外弹再回位）
+      const oax = -m.ox * 240 - m.ovx * 16;
+      const oay = -m.oy * 240 - m.ovy * 16;
+      m.ovx += oax * dt; m.ovy += oay * dt;
+      m.ox += m.ovx * dt; m.oy += m.ovy * dt;
     }
 
     for (let i = 0; i < 3; i++) {
@@ -1632,9 +1703,10 @@
     for (const [k, v] of hexFlashes.entries()) {
       if (v - dt * 2.8 <= 0) hexFlashes.delete(k); else hexFlashes.set(k, v - dt * 2.8);
     }
-    waves = waves.filter(w => { w.r += dt * (w.maxR * 2.9); w.amp *= Math.pow(0.035, dt); return w.amp > 0.02; });
     hexRipples = hexRipples.filter(hr => { hr.life -= dt; return hr.life > 0; });
     blastFlashes = blastFlashes.filter(bf => { bf.life -= dt; return bf.life > 0; });
+    starRays = starRays.filter(sr => { sr.life -= dt; return sr.life > 0; });
+    hexBurns = hexBurns.filter(hb => { hb.life -= dt; return hb.life > 0; });
     bubbles = bubbles.filter(b => { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.96; return b.life > 0; });
     trails = trails.filter(tr => { tr.life -= dt; return tr.life > 0; });
     empOrbs = empOrbs.filter(o => { o.t += dt; return o.t < o.dur; });
@@ -1716,9 +1788,16 @@
 
   function render() {
     ctx.save();
-    if (shakeAmp > 0.15) {
-      ctx.translate((Math.random() - 0.5) * shakeAmp * 2, (Math.random() - 0.5) * shakeAmp * 2);
+    // 镜头微缩放推镜 + 定向后坐力 + 锐利微震
+    if (zoomPunch > 0.0005) {
+      const z = 1 + zoomPunch;
+      ctx.translate(boardCX, boardCY);
+      ctx.scale(z, z);
+      ctx.translate(-boardCX, -boardCY);
     }
+    const sx = kickX + (shakeAmp > 0.15 ? (Math.random() - 0.5) * shakeAmp * 1.8 : 0);
+    const sy = kickY + (shakeAmp > 0.15 ? (Math.random() - 0.5) * shakeAmp * 1.8 : 0);
+    if (Math.abs(sx) > 0.05 || Math.abs(sy) > 0.05) ctx.translate(sx, sy);
 
     // 1. 深海声呐层次背景
     const bg = ctx.createRadialGradient(boardCX, boardCY, 8, boardCX, boardCY, Math.max(W, H) * 0.75);
@@ -1775,14 +1854,12 @@
     }
     ctx.restore();
 
-    // 3. 精密罗盘刻度外环
+    // 3. 精密罗盘刻度外环（始终保持干净高级的深海青蓝，不再乱闪大红圈）
     const outerR = boardR * 1.035;
     ctx.save();
-    ctx.strokeStyle = rimGlow > 0.03 ? rimColor : 'rgba(66, 198, 228, 0.32)';
-    ctx.lineWidth = rimGlow > 0.03 ? 3 + rimGlow * 3.5 : 2;
-    if (rimGlow > 0.04) { ctx.shadowColor = rimColor; ctx.shadowBlur = 16 * rimGlow; }
+    ctx.strokeStyle = 'rgba(66, 198, 228, 0.32)';
+    ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(boardCX, boardCY, outerR, 0, Math.PI * 2); ctx.stroke();
-    ctx.shadowBlur = 0;
 
     // 60 格罗盘微刻度
     ctx.strokeStyle = 'rgba(92, 214, 240, 0.24)';
@@ -1863,6 +1940,18 @@
       }
     }
 
+    // 4.5 炸后灼烧余温烙印（每个被炸掉的六边形槽短暂泛着滚烫余辉冷却）
+    for (const hb of hexBurns) {
+      const a = Math.pow(hb.life / hb.max, 1.5);
+      hexPath(hb.x, hb.y, hexSize * 0.89);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * 0.42;
+      ctx.fillStyle = hb.col;
+      ctx.fill();
+      ctx.restore();
+    }
+
     // 5. 正中央活体能量核心反应堆 (0,0)
     const cp = 0.5 + 0.5 * Math.sin(elapsed * (dangerLevel > 0.5 ? 11 : 3.2));
     const coreMain = dangerLevel > 0.5 ? '#ff4664' : '#3eeeff';
@@ -1938,20 +2027,21 @@
       }
     }
 
-    // 9. 场上所有高清 3D 水雷
+    // 9. 场上所有高清 3D 水雷（带真实受击后坐力位移 ox/oy！）
     for (const [k, m] of board.entries()) {
       const hl = drag.snapValid && drag.previewClear.has(k);
       const isR1 = hexDist(m.q, m.r) === 1 && !m.popping;
       const pulse = hl ? (1 + 0.08 * Math.sin(elapsed * 14)) : (isR1 ? (1 + 0.06 * Math.sin(elapsed * 11)) : 1);
-      const jx = m.swelling ? (Math.random() - 0.5) * 4.5 : 0;
-      const jy = m.swelling ? (Math.random() - 0.5) * 4.5 : 0;
+      const jx = (m.swelling || m.crushing) ? (Math.random() - 0.5) * 4.5 : 0;
+      const jy = (m.swelling || m.crushing) ? (Math.random() - 0.5) * 4.5 : 0;
+      const mx = m.x + m.ox + jx, my = m.y + m.oy + jy;
       const sz = hexSize * 2.04 * m.scale * pulse;
       const fl = Math.max(m.flash, hl ? 0.38 : (isR1 ? 0.18 * (0.5 + 0.5 * Math.sin(elapsed * 11)) : 0));
-      drawStretchedSprite(getSprite(m.col, m.armed), m.x + jx, m.y + jy, sz, 0, 1, 0, fl);
+      drawStretchedSprite(getSprite(m.col, m.armed), mx, my, sz, 0, 1, 0, fl);
       if (isR1) {
         ctx.strokeStyle = `rgba(255, 76, 102, ${0.45 + 0.45 * Math.sin(elapsed * 12)})`;
         ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.arc(m.x, m.y, hexSize * 0.86, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mx, my, hexSize * 0.86, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
@@ -1991,32 +2081,45 @@
       }
     }
 
-    // 11. 高能 VFX 叠加层（加法混合辉光！）
+    // 11. 高能 VFX 叠加层（锐利光针 + 炽白核闪 + 紧致六边形扩框，彻底干掉杂乱大红圈！）
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const hr of hexRipples) {
       const p = 1 - hr.life / hr.max;
-      const rad = hr.r + (hr.maxR - hr.r) * (1 - Math.pow(1 - p, 2.5));
+      const rad = hr.r + (hr.maxR - hr.r) * (1 - Math.pow(1 - p, 2.6));
       hexPath(hr.x, hr.y, rad);
       ctx.strokeStyle = hr.col;
-      ctx.globalAlpha = (1 - p) * 0.85;
-      ctx.lineWidth = 3.2 * (1 - p * 0.6);
+      ctx.globalAlpha = (1 - p) * 0.82;
+      ctx.lineWidth = 3.0 * (1 - p * 0.65);
       ctx.stroke();
     }
-    for (const w of waves) {
-      ctx.strokeStyle = w.col; ctx.globalAlpha = w.amp;
-      ctx.lineWidth = w.w || 3.5;
-      ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+    // 凌厉星芒爆裂光针（从爆心高速向外刺穿！）
+    for (const sr of starRays) {
+      const p = 1 - sr.life / sr.max;
+      const outer = sr.len * (0.35 + 0.65 * Math.min(1, p * 2.2));
+      const inner = sr.len * Math.pow(p, 1.4) * 0.88;
+      ctx.save();
+      ctx.translate(sr.x, sr.y); ctx.rotate(sr.a);
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.fillStyle = sr.col;
+      ctx.beginPath();
+      ctx.moveTo(inner, 0);
+      ctx.lineTo((inner + outer) * 0.5, -sr.w * (1 - p * 0.6));
+      ctx.lineTo(outer, 0);
+      ctx.lineTo((inner + outer) * 0.5, sr.w * (1 - p * 0.6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
     for (const bf of blastFlashes) {
       const p = bf.life / bf.max;
-      const fg = ctx.createRadialGradient(bf.x, bf.y, 1, bf.x, bf.y, bf.r * (1.3 - 0.3 * p));
+      const fg = ctx.createRadialGradient(bf.x, bf.y, 1, bf.x, bf.y, bf.r * (1.28 - 0.28 * p));
       fg.addColorStop(0, `rgba(255, 255, 255, ${p})`);
       fg.addColorStop(0.45, bf.col);
       fg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalAlpha = p;
       ctx.fillStyle = fg;
-      ctx.beginPath(); ctx.arc(bf.x, bf.y, bf.r * (1.3 - 0.3 * p), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bf.x, bf.y, bf.r * (1.28 - 0.28 * p), 0, Math.PI * 2); ctx.fill();
     }
     // 弧形等离子 EMP 束
     for (const o of empOrbs) {
